@@ -4,6 +4,17 @@
 
 使用 asdf 管理的 Go 1.27.3 或兼容版本。入口与依赖边见 [ARCHITECTURE.md](../ARCHITECTURE.md)。工程身份已完成模板重命名。
 
+## 克隆与共享技能
+
+```fish
+git clone --recurse-submodules https://github.com/FlanChanXwO/alonabot-plugin-rss.git
+cd alonabot-plugin-rss
+```
+
+已有检出执行 `git submodule update --init --recursive`。共享技能来自 `.shared/plugin-template` Git 子模块，`.agents/skills` 通过相对软链接指向其中的技能目录。RSS 仓库记录模板提交版本，技能在个人模板仓库统一维护。
+
+更新共享技能时执行 `git submodule update --remote .shared/plugin-template`，审阅变化后提交子模块引用。CI 在检出时初始化子模块。本机 Git 需支持软链接；Windows 检出时应启用符号链接支持。
+
 ## 使用匹配的 CLI
 
 从插件根目录执行：
@@ -40,4 +51,4 @@ plugin_test.go 通过公开 New、真实 Core、SQLite 和测试 Adapter 验证�
 
 src 的订阅基线、不同实例／话题隔离和部分成功由集成／本地回归及审查验证；导入边界由编译和人工审查检查。当前 CI 不含额外架构扫描器。修改边界时同步架构，修改行为时同步使用说明和词典。
 
-新鲜会话应从 AGENTS.md 跳到本页和架构，再定位注册入口及负责的 handler。共享技能通过模板 URL 读取，本地规则优先提供实际路径与命令。链接检查只证明导航可达，冷启动代理行为需另行实际验证。
+新鲜会话应从 AGENTS.md 跳到本页和架构，再定位注册入口及负责的 handler。共享技能通过本地软链接目录读取，本地规则提供本仓实际路径与命令。链接检查只证明导航可达，冷启动代理行为需另行实际验证。

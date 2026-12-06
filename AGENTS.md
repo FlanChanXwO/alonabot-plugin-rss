@@ -4,16 +4,16 @@
 
 ## 按任务读取
 
-| 任务 | 本仓依据 | 共享技能 |
-| --- | --- | --- |
-| 实现、诊断、重构 | [架构](ARCHITECTURE.md)、[规范](docs/coding-standards.zh-CN.md)、[开发](docs/development.zh-CN.md) | [开发技能](https://github.com/FlanChanXwO/alonabot-plugin-template/blob/main/.agents/skills/alonabot-develop/SKILL.md) |
-| 代码注释 | [规范](docs/coding-standards.zh-CN.md) | [注释技能](https://github.com/FlanChanXwO/alonabot-plugin-template/blob/main/.agents/skills/alonabot-code-commenting/SKILL.md) |
-| 测试、验证 | [开发](docs/development.zh-CN.md) | [测试技能](https://github.com/FlanChanXwO/alonabot-plugin-template/blob/main/.agents/skills/alonabot-test/SKILL.md) |
-| 审查 | [架构](ARCHITECTURE.md)、[规范](docs/coding-standards.zh-CN.md) | [审查技能](https://github.com/FlanChanXwO/alonabot-plugin-template/blob/main/.agents/skills/alonabot-review/SKILL.md) |
-| 文档、词典、changelog | [索引](docs/index.zh-CN.md) | [文档技能](https://github.com/FlanChanXwO/alonabot-plugin-template/blob/main/.agents/skills/alonabot-docs/SKILL.md) |
-| PR、GitHub Actions | [贡献指南](CONTRIBUTING.zh-CN.md)、[发行](docs/releasing.zh-CN.md) | [PR 技能](https://github.com/FlanChanXwO/alonabot-plugin-template/blob/main/.agents/skills/alonabot-pr/SKILL.md) |
+| 任务 | 本仓依据 |
+| --- | --- |
+| 实现、诊断、重构 | [架构](ARCHITECTURE.md)、[规范](docs/coding-standards.zh-CN.md)、[开发](docs/development.zh-CN.md) |
+| 代码注释 | [规范](docs/coding-standards.zh-CN.md) |
+| 测试、验证 | [开发](docs/development.zh-CN.md) |
+| 审查 | [架构](ARCHITECTURE.md)、[规范](docs/coding-standards.zh-CN.md) |
+| 文档、词典、changelog | [索引](docs/index.zh-CN.md) |
+| PR、GitHub Actions | [贡献指南](CONTRIBUTING.zh-CN.md)、[发行](docs/releasing.zh-CN.md) |
 
-共享技能通过源链接读取；其中的相对链接属于模板仓库。本仓路径、业务、验证命令与授权以上表本地文档为准。共享技能访问失败时报告缺口，继续遵循本仓完整规则。
+共享技能中的模板示例路径按本仓目录映射；架构、业务和验证命令以本仓文档为准。
 
 ## 工作约定
 

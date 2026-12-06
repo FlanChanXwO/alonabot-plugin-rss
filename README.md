@@ -5,6 +5,8 @@
 RSS/Atom subscriptions, topic-scoped management, media delivery and OPML import/export for AlonaBot. Initialized from the personal [FlanChanXwO/alonabot-plugin-template](https://github.com/FlanChanXwO/alonabot-plugin-template), with independently written business code.
 
 ```fish
+git clone --recurse-submodules https://github.com/FlanChanXwO/alonabot-plugin-rss.git
+cd alonabot-plugin-rss
 go get github.com/AlonaBot/AlonaBot@latest
 alonabot run . --data-dir ./data
 ```

@@ -4,6 +4,17 @@
 
 Use asdf-managed Go 1.27.3 or a compatible version. See [architecture](../ARCHITECTURE.md) for ownership and imports. Template identity renaming is complete.
 
+## Clone and shared skills
+
+```fish
+git clone --recurse-submodules https://github.com/FlanChanXwO/alonabot-plugin-rss.git
+cd alonabot-plugin-rss
+```
+
+For an existing checkout, run `git submodule update --init --recursive`. Shared skills live in the `.shared/plugin-template` Git submodule; `.agents/skills` is a relative symlink to its skills directory. RSS records a template commit, while the personal template repository owns skill maintenance.
+
+To update, run `git submodule update --remote .shared/plugin-template`, review the changes and commit the updated submodule reference. CI initializes submodules during checkout. Git must support symlinks; enable symbolic-link support on Windows.
+
 ## Build a matching CLI
 
 Run from the plugin root:
@@ -40,4 +51,4 @@ plugin_test.go drives public New, real Core, SQLite and a test Adapter through s
 
 Integration/local regressions and review check baselines, target isolation and partial success. Compilation and review check import boundaries; CI has no additional architecture scanner. Update architecture with boundary changes and usage/translations with behavior changes.
 
-Fresh agents start at AGENTS.md, follow this guide and architecture, then locate registration and the relevant handler. Shared skills are read through template URLs; local rules provide actual paths and commands. Link checks prove navigation only; fresh-session agent behavior needs its own observed trial.
+Fresh agents start at AGENTS.md, follow this guide and architecture, then locate registration and the relevant handler. Shared skills are read through the local symlinked directory; local rules provide this repository's actual paths and commands. Link checks prove navigation only; fresh-session agent behavior needs its own observed trial.

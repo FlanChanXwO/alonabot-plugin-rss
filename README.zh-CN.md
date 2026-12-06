@@ -5,6 +5,8 @@
 为 AlonaBot 提供 RSS／Atom 订阅、话题独立管理、媒体推送及 OPML 导入导出。工程来自个人模板 [FlanChanXwO/alonabot-plugin-template](https://github.com/FlanChanXwO/alonabot-plugin-template)，业务代码独立实现。
 
 ```fish
+git clone --recurse-submodules https://github.com/FlanChanXwO/alonabot-plugin-rss.git
+cd alonabot-plugin-rss
 go get github.com/AlonaBot/AlonaBot@latest
 alonabot run . --data-dir ./data
 ```
