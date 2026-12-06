@@ -1,0 +1,83 @@
+package subscription
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"github.com/AlonaBot/AlonaBot/sdk/media"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"io"
+	"net/http"
+	"path"
+	"strings"
+)
+
+const maxMediaBytes = 48 << 20 // 沿用原媒体下载四十八 MiB 上限。
+func upload(ctx context.Context, item Media, settings Settings) (source message.MediaSource, mime string, err error) {
+	if err := validateURL(item.URL); err != nil {
+		return message.MediaSource{}, "", err
+	}
+	client, err := settings.client()
+	if err != nil {
+		return message.MediaSource{}, "", err
+	}
+	defer client.CloseIdleConnections()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, item.URL, nil)
+	if err != nil {
+		return message.MediaSource{}, "", err
+	}
+	request.Header.Set("User-Agent", settings.UserAgent)
+	response, err := client.Do(request)
+	if err != nil {
+		return message.MediaSource{}, "", fmt.Errorf("download media: %w", err)
+	}
+	defer func() { err = errors.Join(err, response.Body.Close()) }()
+	if response.StatusCode != http.StatusOK {
+		return message.MediaSource{}, "", fmt.Errorf("media origin returned HTTP %d", response.StatusCode)
+	}
+	content, err := io.ReadAll(io.LimitReader(response.Body, maxMediaBytes+1))
+	if err != nil {
+		return message.MediaSource{}, "", err
+	}
+	if len(content) > maxMediaBytes {
+		return message.MediaSource{}, "", fmt.Errorf("media exceeds %d bytes", maxMediaBytes)
+	}
+	mime = http.DetectContentType(content)
+	switch item.Type {
+	case mediaImage, mediaAnimation:
+		if !strings.HasPrefix(mime, "image/") {
+			return message.MediaSource{}, "", fmt.Errorf("expected image, received %s", mime)
+		}
+	case mediaVideo:
+		if !strings.HasPrefix(mime, "video/") {
+			return message.MediaSource{}, "", fmt.Errorf("expected video, received %s", mime)
+		}
+	case mediaAudio:
+		if !strings.HasPrefix(mime, "audio/") && !bytes.HasPrefix(content, []byte("OggS")) && !bytes.HasPrefix(content, []byte("fLaC")) {
+			return message.MediaSource{}, "", fmt.Errorf("expected audio, received %s", mime)
+		}
+	}
+	ref, err := media.Upload(ctx, bytes.NewReader(content), mime)
+	if err != nil {
+		return message.MediaSource{}, "", fmt.Errorf("upload media: %w", err)
+	}
+	return ref.Source(), mime, nil
+}
+func mediaSegment(item Media, source message.MediaSource, mime, caption string) message.Segment {
+	switch item.Type {
+	case mediaImage, mediaAnimation:
+		if mime == "image/webp" {
+			return message.FileSegment{Source: source, Filename: "rss-image.webp", MIME: mime, Caption: caption}
+		}
+		return message.ImageSegment{Source: source, Caption: caption}
+	case mediaVideo:
+		return message.VideoSegment{Source: source, Caption: caption}
+	default:
+		filename := path.Base(strings.Split(item.URL, "?")[0])
+		if filename == "." || filename == "/" || filename == "" {
+			filename = "rss-audio"
+		}
+		return message.FileSegment{Source: source, Filename: filename, MIME: mime, Caption: caption}
+	}
+}

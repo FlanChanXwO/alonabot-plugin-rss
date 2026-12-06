@@ -1,8 +1,33 @@
 {
   "messages": {
-    "hello": "你好，{recipient}"
-  },
-  "commands": {
-    "hello": { "description": "发送问候" }
+    "error": "操作失败：{error}",
+    "empty": "当前会话或话题没有订阅。",
+    "active": "运行中",
+    "paused": "已暂停",
+    "usage_sub": "用法：/sub <RSS URL> [数字频道 ID]",
+    "usage_unsub": "用法：/unsub <订阅编号或 RSS URL> [数字频道 ID]",
+    "usage_tags": "用法：/setfeedtag <订阅编号> [最多三个标签] [数字频道 ID]",
+    "usage_interval": "用法：/setinterval <分钟数> <订阅编号...> [数字频道 ID]",
+    "subscribed": "订阅成功 [{id}] {title}",
+    "duplicate": "已订阅 [{id}] {title}",
+    "removed": "退订成功。",
+    "updated": "订阅设置已更新。",
+    "select_feed": "请选择要设置的订阅。",
+    "select_remove": "请选择要退订的订阅。",
+    "confirm_clear": "确认退订当前会话或话题的全部订阅？",
+    "confirm": "确认",
+    "cancel": "取消",
+    "cancelled": "已取消。",
+    "toggle_pause": "暂停／恢复",
+    "toggle_telegraph": "切换阅读页",
+    "set_tags": "设置标签",
+    "tag_hint": "使用 /setfeedtag {id} 标签1 标签2{target} 修改标签，最多三个。",
+    "import_hint": "请上传 .opml 文件。为频道导入时，在文件说明中附上数字频道 ID（-100…）。",
+    "import_result": "导入成功：{success}；失败：{failed}。",
+    "last_fetch": "最近成功抓取",
+    "delivery_unknown": "投递结果待确认。请先检查目标消息，再决定是否调整或重建该订阅。",
+    "version": "RSS 0.1.0",
+    "pong": "pong",
+    "help": "RSS 命令\n/sub <URL> — 订阅\n/unsub [编号或 URL] — 退订\n/list — 查看订阅\n/set [编号] — 订阅设置\n/check — 抓取与投递状态\n/setfeedtag <编号> [标签...] — 设置或清空标签\n/setinterval <分钟数> <编号...> — 刷新间隔\n/activeall — 恢复全部订阅\n/pauseall — 暂停全部订阅\n/unsuball — 确认后退订全部\n/import — 导入 OPML\n/export — 导出 OPML\n在命令后附上数字频道 ID（-100…）可管理频道；不同话题的订阅相互独立。"
   }
 }

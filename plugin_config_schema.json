@@ -1,7 +1,57 @@
 {
-  "recipient": {
+  "refresh_minutes": {
+    "type": "int",
+    "description": "Default refresh interval in minutes",
+    "default": 10
+  },
+  "preview_characters": {
+    "type": "int",
+    "description": "Article preview characters; zero disables previews",
+    "default": 400
+  },
+  "message_template": {
+    "type": "text",
+    "description": "Optional Go text/template, with SourceTitle, ContentTitle, RawLink, PreviewText, TelegraphURL, EnableTelegraph and Tags",
+    "default": ""
+  },
+  "message_format": {
     "type": "string",
-    "description": "Greeting recipient",
-    "default": "AlonaBot"
+    "description": "Template format: html or markdown",
+    "default": "html"
+  },
+  "user_agent": {
+    "type": "string",
+    "description": "RSS and media HTTP User-Agent",
+    "default": "AlonaBot-RSS/0.1.0"
+  },
+  "proxy_url": {
+    "type": "string",
+    "description": "Optional HTTP, HTTPS or SOCKS5 proxy for RSS, media and Telegraph",
+    "default": ""
+  },
+  "allowed_users": {
+    "type": "list",
+    "description": "Allowed platform user IDs or SDK user IDs; empty permits users with target permissions",
+    "default": []
+  },
+  "telegraph_token": {
+    "type": "string",
+    "description": "Optional Telegraph access token",
+    "secret": true
+  },
+  "telegraph_account": {
+    "type": "string",
+    "description": "Create and persist a Telegraph account when no token is configured; empty disables creation",
+    "default": ""
+  },
+  "telegraph_author_name": {
+    "type": "string",
+    "description": "Telegraph author name",
+    "default": "AlonaBot RSS"
+  },
+  "telegraph_author_url": {
+    "type": "string",
+    "description": "Optional Telegraph author URL",
+    "default": ""
   }
 }

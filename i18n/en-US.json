@@ -1,5 +1,33 @@
 {
   "messages": {
-    "hello": "Hello {recipient}"
+    "error": "Operation failed: {error}",
+    "empty": "No subscriptions in this conversation.",
+    "active": "Active",
+    "paused": "Paused",
+    "usage_sub": "Usage: /sub <RSS URL> [-100… channel ID]",
+    "usage_unsub": "Usage: /unsub <subscription ID or RSS URL> [-100… channel ID]",
+    "usage_tags": "Usage: /setfeedtag <subscription ID> [up to three tags] [-100… channel ID]",
+    "usage_interval": "Usage: /setinterval <minutes> <subscription IDs...> [-100… channel ID]",
+    "subscribed": "Subscribed [{id}] {title}",
+    "duplicate": "Already subscribed [{id}] {title}",
+    "removed": "Subscription removed.",
+    "updated": "Subscription settings updated.",
+    "select_feed": "Choose a subscription to configure.",
+    "select_remove": "Choose a subscription to remove.",
+    "confirm_clear": "Unsubscribe from all feeds in this conversation or topic?",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "cancelled": "Cancelled.",
+    "toggle_pause": "Pause / resume",
+    "toggle_telegraph": "Toggle reading page",
+    "set_tags": "Set tags",
+    "tag_hint": "Use /setfeedtag {id} tag1 tag2{target} (up to three tags).",
+    "import_hint": "Upload an .opml file. To import into a channel, add the numeric channel ID (-100…) to the file caption.",
+    "import_result": "Imported: {success}; failed: {failed}.",
+    "last_fetch": "Last successful fetch",
+    "delivery_unknown": "Delivery result is unresolved. Inspect the destination before changing or recreating this subscription.",
+    "version": "RSS 0.1.0",
+    "pong": "pong",
+    "help": "RSS commands\n/sub <URL> — subscribe\n/unsub [ID or URL] — unsubscribe\n/list — subscriptions\n/set [ID] — settings\n/check — source and delivery status\n/setfeedtag <ID> [tags...] — set or clear tags\n/setinterval <minutes> <IDs...> — refresh interval\n/activeall — resume all\n/pauseall — pause all\n/unsuball — unsubscribe all with confirmation\n/import — import OPML\n/export — export OPML\nAdd a numeric channel ID (-100…) to manage a channel. Topics have independent subscriptions."
   }
 }
