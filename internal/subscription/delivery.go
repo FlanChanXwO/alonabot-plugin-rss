@@ -73,11 +73,11 @@ func Deliver(ctx context.Context, settings Settings, now time.Time) error {
 		// 旧 SID 的平台前缀可能恰好是另一个实例名。
 		instance, _, _, _, parseErr := message.ParseSID(sub.Session)
 		if parseErr != nil {
-			slog.WarnContext(ctx, "RSS skipped delivery for an invalid subscription session", "subscription_id", sub.ID, "instance", sub.Instance, "error", parseErr)
+			slog.Warn("RSS skipped delivery for an invalid subscription session", "subscription_id", sub.ID, "instance", sub.Instance, "error", parseErr)
 			continue
 		}
 		if instance != sub.Instance {
-			slog.WarnContext(ctx, "RSS skipped delivery for a subscription assigned to a different instance", "subscription_id", sub.ID, "instance", sub.Instance, "session_instance", instance)
+			slog.Warn("RSS skipped delivery for a subscription assigned to a different instance", "subscription_id", sub.ID, "instance", sub.Instance, "session_instance", instance)
 			continue
 		}
 		destination := Destination{Key: sub.Instance + "|" + sub.Session}
