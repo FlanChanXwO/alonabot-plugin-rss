@@ -34,7 +34,7 @@ func TestRSSCommands(t *testing.T) {
 	defer server.Close()
 	p := New()
 	clock := plugintest.NewClock(time.Now().Add(time.Hour))
-	h := plugintest.Start(t, plugintest.Plugin(p), plugintest.Config(p, `{"refresh_minutes":1}`), plugintest.WithClock(clock))
+	h := plugintest.New(t).Plugin(p).Config(p, `{"refresh_minutes":1}`).WithClock(clock).Start()
 	user := plugintest.User{ID: "reader"}
 	chat := plugintest.Private(user.ID)
 	h.Text(chat, user, "/ping").RequireReply(t, "pong")
@@ -68,18 +68,19 @@ func TestRSSCommands(t *testing.T) {
 			t.Fatalf("delivery: %v", outcome.Err)
 		}
 	}
-	if len(delivered.Sends) != 1 {
-		t.Fatalf("delivery sends: %+v", delivered)
+	sends := h.TakeBackgroundSends()
+	if len(sends) != 1 {
+		t.Fatalf("delivery sends: %+v", sends)
 	}
-	if !strings.Contains(fmt.Sprint(delivered.Sends[0].Chain), "New article") {
-		t.Fatalf("missing article caption: %+v", delivered.Sends[0])
+	if !strings.Contains(fmt.Sprint(sends[0].Chain), "New article") {
+		t.Fatalf("missing article caption: %+v", sends[0])
 	}
-	if len(delivered.Sends[0].Media) != 1 || string(delivered.Sends[0].Media[0].Data) != string(gif) {
-		t.Fatalf("GIF upload: %+v", delivered.Sends[0].Media)
+	if len(sends[0].Media) != 1 || string(sends[0].Media[0].Data) != string(gif) {
+		t.Fatalf("GIF upload: %+v", sends[0].Media)
 	}
-	repeated := h.Trigger(p, "rss.deliver")
-	if len(repeated.Sends) != 0 {
-		t.Fatalf("duplicate delivery: %+v", repeated.Sends)
+	h.Trigger(p, "rss.deliver")
+	if repeated := h.TakeBackgroundSends(); len(repeated) != 0 {
+		t.Fatalf("duplicate delivery: %+v", repeated)
 	}
 	exported := h.Text(chat, user, "/export")
 	if len(exported.Sends) != 1 || len(exported.Sends[0].Media) != 1 || !strings.Contains(string(exported.Sends[0].Media[0].Data), server.URL) {

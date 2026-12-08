@@ -6,7 +6,7 @@ import (
 )
 
 // TogglePause 切换暂停状态并刷新按钮消息。
-func TogglePause(c *sdk.EventContext, value Value) error {
+func TogglePause(c *sdk.ButtonContext, value Value) error {
 	row, err := authorize(c, value)
 	if err != nil {
 		return failure(c, err)

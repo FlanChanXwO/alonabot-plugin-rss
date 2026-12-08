@@ -15,32 +15,40 @@ For an existing checkout, run `git submodule update --init --recursive`. Shared 
 
 To update, run `git submodule update --remote .shared/plugin-template`, review the changes and commit the updated submodule reference. CI initializes submodules during checkout. Git must support symlinks; enable symbolic-link support on Windows.
 
+## Run directly or embed the plugin
+
+From the repository root, run `go run ./cmd/alonabot-plugin-rss`, enter `/ping` and press Ctrl-C to stop. The console uses the `data/` directory by default.
+
+Import `github.com/FlanChanXwO/alonabot-plugin-rss` in a Go host and start Core with `embedded.New().Plugin(plugin.New()).Start(ctx)`. Cancel the context and call `Wait()` on the returned Core to stop it.
+
+`New()` uses `component.FromFS` to load the embedded manifest, configuration schema and translations. CLI-injected project resources take precedence. `alonabot pack` generates its own component process entry point. Commands with optional scalar arguments specify their names with `.Args("tail")` so plain Go builds retain the same usage.
+
 ## Build a matching CLI
 
 Run from the plugin root:
 
 ```fish
-go get github.com/AlonaBot/AlonaBot@latest
 go mod download github.com/AlonaBot/AlonaBot
 set -l sdk (go list -m -f '{{.Dir}}' github.com/AlonaBot/AlonaBot)
 env GOTOOLCHAIN=(go env GOVERSION) go -C "$sdk" install ./cmd/alonabot
 alonabot run . --data-dir ./data
 ```
 
-Use the same SDK and Go toolchain for the CLI and plugin to avoid export-data generator incompatibilities. go.mod records the resolved SDK; CI/releases retain the template's @latest policy.
+Use the same SDK and Go toolchain for the CLI and plugin to avoid export-data generator incompatibilities. CI and release builds use `@upgrade` to pick up newer SDK versions while keeping the version in `go.mod` as the minimum.
 
 ## Verify
 
 ```fish
 go build ./...
 go vet ./...
+go test ./...
 go test -race ./...
 golangci-lint run
 alonabot check .
 alonabot test .
 ```
 
-plugin_test.go drives public New, real Core, SQLite and a test Adapter through subscriptions, buttons, isolation, refresh, GIF upload and OPML export. Keep narrow regressions in ignored *_local_test.go files and avoid production exports for testing. Report simulated and real Telegram checks separately. See [releasing](releasing.md) for five-platform builds and packages.
+`plugin_test.go` uses `plugintest.New(t).Plugin(p).Config(p, config).Start()` to exercise subscriptions, buttons, isolation, refresh, GIF uploads and OPML export with Core, SQLite and a test Adapter. Keep narrow regressions in ignored *_local_test.go files and avoid production exports for testing. Report simulated and real Telegram checks separately. See [releasing](releasing.md) for five-platform builds and packages.
 
 ## Diagnose
 

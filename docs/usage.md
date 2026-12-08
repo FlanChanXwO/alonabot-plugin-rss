@@ -24,6 +24,69 @@ Append a Telegram numeric channel ID, such as -1001234567890, to manage a channe
 
 Instances, conversations and topics have independent settings and may share a feed. Pending deliveries from before a pause are retained; entries discovered during the pause are skipped. Shared feeds use the shortest requested interval; each subscription delivers a batch on its own cadence.
 
+## Upgrade from Core v0.5.0 development
+
+Subscriptions saved while developing against Core v0.5.0 use old session addresses. Delivery may continue when an old address fits the new format and names the same instance. OPML preserves feed URLs. Tags, pause state, per-subscription settings and delivery progress need a fresh start.
+
+1. Before upgrading Core, run `/export` for each subscribed target and save its `subscriptions.opml`. When a target has no export, including Telegram channels whose old lookup fails, keep the database and use the offline steps below. Confirm each OPML file contains the expected feeds before cleaning up any RSS data.
+2. After upgrading Core, reset the old data before installing, enabling or starting the updated RSS plugin.
+   - **Archive installation.** Run `alonabot uninstall alonabot-plugin-rss --purge-data` to review the affected data. Repeat with `--yes`, then run `alonabot install <new-archive> --yes`. Run `alonabot enable alonabot-plugin-rss` if the plugin is disabled. Use the same Core data directory for all commands.
+   - **Source run.** Stop Core and move `plugins/alonabot-plugin-rss/dev.sqlite` and any accompanying `-wal` and `-shm` files out of the Core data directory. Keep `config.json` in place, then restart with the updated source.
+3. Upload each `.opml` file in its destination conversation or topic. For a Telegram channel, put the numeric channel ID in the file caption. `/import` shows the upload instructions. Use `/list` to confirm the new subscriptions.
+
+### Export OPML from a database backup
+
+Stop the old Core and copy the RSS SQLite database and any accompanying `-wal` and `-shm` files together. Use `plugins/alonabot-plugin-rss/dev.sqlite` in the Core data directory for a source run, or `plugins/alonabot-plugin-rss/generations/<active-generation>/db.sqlite` for an archive installation. Keep the backup until the new subscriptions are confirmed.
+
+Fill in the backup path and run the rest of the block as shown to list targets. Then uncomment the second `set -l target` line, enter the exact `instance`, full `session` including any `#topic` suffix, and a new output filename. Run the block again. The OPML uses feed URLs as labels. Compare the exported feed count with the `feeds` column and check the `xmlUrl` values before proceeding.
+
+```fish
+set -l database "/path/to/backup/dev.sqlite"
+set -l target
+# set -l target "test" "telegram:-1001234567890" "subscriptions-channel.opml"
+
+uv run --no-project python -c '
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+import sys
+import xml.etree.ElementTree as xml
+
+database, *target = sys.argv[1:]
+uri = Path(database).resolve().as_uri() + "?mode=ro"
+with closing(sqlite3.connect(uri, uri=True)) as db:
+    if not target:
+        print("instance\tsession\tfeeds")
+        for instance, session, feeds in db.execute("""
+            SELECT instance, session, COUNT(*)
+            FROM subscriptions
+            GROUP BY instance, session
+            ORDER BY instance, session
+        """):
+            print(f"{instance}\t{session}\t{feeds}")
+        sys.exit(0)
+
+    instance, session, output = target
+    rows = db.execute("""
+        SELECT source.url
+        FROM subscriptions AS sub
+        LEFT JOIN sources AS source ON source.id = sub.source_id
+        WHERE sub.instance = ? AND sub.session = ?
+        ORDER BY sub.id
+    """, (instance, session)).fetchall()
+if not rows or any(not url for (url,) in rows):
+    raise SystemExit("No subscriptions for this target, or a source URL is missing")
+
+root = xml.Element("opml", version="2.0")
+body = xml.SubElement(root, "body")
+for (url,) in rows:
+    xml.SubElement(body, "outline", type="rss", text=url, xmlUrl=url)
+with Path(output).open("xb") as file:
+    xml.ElementTree(root).write(file, encoding="utf-8", xml_declaration=True)
+print(f"Exported {len(rows)} feeds to {output}")
+' "$database" $target
+```
+
 ## Configuration
 
 Edit plugin configuration in Core, or the plugin config.json under the ignored development data directory. The [schema](../plugin_config_schema.json) is authoritative.

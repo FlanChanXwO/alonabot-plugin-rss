@@ -23,7 +23,7 @@ func IsOPML(c *sdk.RuleContext) (bool, error) {
 }
 
 // Document 将文件处理放入框架延续，避免普通消息处理期限限制批量导入。
-func Document(c *sdk.EventContext) error { return c.Continue(ImportDocument) }
+func Document(c *sdk.MessageContext) error { return c.Continue(ImportDocument) }
 
 // ImportDocument 导入文件中的订阅，并逐项报告结果。
 func ImportDocument(c *sdk.ContinuationContext) error {

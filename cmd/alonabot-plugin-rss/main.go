@@ -5,12 +5,12 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/embedded"
 	"github.com/FlanChanXwO/alonabot-plugin-rss"
 )
 
 func main() {
-	if err := sdk.Run(plugin.New()); err != nil {
+	if err := embedded.New().Plugin(plugin.New()).Console().Run(); err != nil {
 		slog.Error("RSS plugin stopped", "error", err)
 		os.Exit(1)
 	}

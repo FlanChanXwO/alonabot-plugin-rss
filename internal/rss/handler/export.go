@@ -2,9 +2,11 @@ package handler
 
 import (
 	"bytes"
+
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/media"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/send"
 	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
 )
 
@@ -26,6 +28,6 @@ func Export(c *sdk.CommandContext, tail string) error {
 	if err != nil {
 		return failed(c, err)
 	}
-	_, err = c.Send(message.File(ref.Source(), "subscriptions.opml"))
+	_, err = c.Send(message.File(ref.Source(), "subscriptions.opml"), send.Options{ReplyConfig: true})
 	return err
 }

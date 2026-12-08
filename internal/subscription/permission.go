@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/AlonaBot/AlonaBot/sdk"
+	"slices"
+	"strconv"
+
 	"github.com/AlonaBot/AlonaBot/sdk/config"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
-	"slices"
+	"github.com/AlonaBot/AlonaBot/sdk/permission"
 )
 
 const telegramChatAdmin = "telegram.chat_admin" // Telegram Adapter 的公开权限名。
@@ -17,11 +19,12 @@ type Invocation interface {
 	context.Context
 	Session() string
 	Instance() string
+	Event() *message.Event
 	User() string
 	IsPrivate() bool
-	Has(sdk.Permission) bool
+	Has(permission.Permission) bool
 	Config() config.Values
-	CallAction(string, string, uint32, any, ...sdk.SendOption) (json.RawMessage, error)
+	CallAction(string, string, uint32, any) (json.RawMessage, error)
 }
 
 // ResolveTarget 校验当前会话或显式 Telegram 频道的管理权限。
@@ -31,29 +34,35 @@ func ResolveTarget(c Invocation, channel string) (Target, error) {
 	}
 	target := Target{Instance: c.Instance(), Session: c.Session()}
 	if channel == "" {
-		if !c.IsPrivate() && !c.Has(sdk.ChatAdmin) && !c.Has(sdk.PermissionName(telegramChatAdmin)) && !c.Has(sdk.Admin) {
+		if !c.IsPrivate() && !c.Has(permission.ChatAdmin) && !c.Has(permission.PermissionName(telegramChatAdmin)) && !c.Has(permission.Admin) {
 			return Target{}, fmt.Errorf("chat administrator permission required")
 		}
 		return target, nil
 	}
-	adapter, _, _, err := message.ParseSID(c.Session())
-	if err != nil {
-		return Target{}, err
-	}
-	if adapter != "telegram" {
+	if c.Event().AdapterID != "telegram" {
 		return Target{}, fmt.Errorf("explicit channel targets require Telegram")
 	}
-	raw, err := c.CallAction(message.SID(adapter, channel, ""), "telegram.get_chat", 1, struct{}{}, sdk.Via(c.Instance()))
+	raw, err := c.CallAction(message.SID(c.Instance(), message.ChatChannel, channel, ""), "telegram.get_chat", 1, struct{}{})
 	if err != nil {
 		return Target{}, fmt.Errorf("resolve channel: %w", err)
 	}
 	var chat struct {
-		ID string `json:"id"`
+		ID   int64  `json:"id"`
+		Type string `json:"type"`
 	}
 	if err = json.Unmarshal(raw, &chat); err != nil {
 		return Target{}, fmt.Errorf("decode channel: %w", err)
 	}
-	target.Session = message.SID(adapter, chat.ID, "")
+	var chatType message.ChatType
+	switch chat.Type {
+	case "channel":
+		chatType = message.ChatChannel
+	case "group", "supergroup":
+		chatType = message.ChatGroup
+	default:
+		return Target{}, fmt.Errorf("unexpected Telegram chat type %q", chat.Type)
+	}
+	target.Session = message.SID(c.Instance(), chatType, strconv.FormatInt(chat.ID, 10), "")
 	return AuthorizeTarget(c, target)
 }
 
@@ -68,22 +77,18 @@ func AuthorizeTarget(c Invocation, target Target) (Target, error) {
 	if target.Session == c.Session() {
 		return ResolveTarget(c, "")
 	}
-	adapter, _, thread, err := message.ParseSID(target.Session)
+	instance, _, _, thread, err := message.ParseSID(target.Session)
 	if err != nil {
 		return Target{}, err
 	}
-	if adapter != "telegram" || thread != "" {
+	if instance != target.Instance || c.Event().AdapterID != "telegram" || thread != "" {
 		return Target{}, fmt.Errorf("target does not match this conversation")
-	}
-	current, _, _, err := message.ParseSID(c.Session())
-	if err != nil || current != adapter {
-		return Target{}, fmt.Errorf("target platform does not match")
 	}
 	_, user, err := message.ParseUID(c.User())
 	if err != nil {
 		return Target{}, err
 	}
-	raw, err := c.CallAction(target.Session, "telegram.get_chat_member", 1, map[string]string{"user_id": user}, sdk.Via(target.Instance))
+	raw, err := c.CallAction(target.Session, "telegram.get_chat_member", 1, map[string]string{"user_id": user})
 	if err != nil {
 		return Target{}, fmt.Errorf("check channel administrator: %w", err)
 	}

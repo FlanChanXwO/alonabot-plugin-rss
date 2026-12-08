@@ -6,7 +6,7 @@ import (
 )
 
 // SetTag 展示带订阅编号和频道目标的标签修改命令。
-func SetTag(c *sdk.EventContext, value Value) error {
+func SetTag(c *sdk.ButtonContext, value Value) error {
 	row, err := authorize(c, value)
 	if err != nil {
 		return failure(c, err)
@@ -14,7 +14,7 @@ func SetTag(c *sdk.EventContext, value Value) error {
 	target := ""
 	// 频道管理时保留目标会话，供用户在命令后指定频道 ID。
 	if value.Target.Session != c.Session() {
-		_, chat, _, e := message.ParseSID(value.Target.Session)
+		_, _, chat, _, e := message.ParseSID(value.Target.Session)
 		if e != nil {
 			return failure(c, e)
 		}

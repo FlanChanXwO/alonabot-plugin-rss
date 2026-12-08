@@ -24,6 +24,69 @@ Telegram 命令后附上频道的数字 ID（例如 `-1001234567890`）可管理
 
 不同实例、会话和话题独立存储订阅设置；多个目标可以订阅同一源。暂停前的未决投递保留，暂停期间新增内容跳过；恢复后继续已有进度并接收后续新增内容。共享源按订阅所需的最短间隔抓取，各订阅按自身间隔投递一批新增条目。
 
+## 从 Core v0.5.0 开发版升级
+
+用 Core v0.5.0 开发版保存的订阅使用旧会话地址。若旧地址恰好符合新格式且实例名一致，旧订阅仍可能投递。OPML 可保存源地址。标签、暂停状态、各订阅设置和投递进度需要重新建立。
+
+1. 升级 Core 前，为每个订阅目标执行 `/export`，保存各自的 `subscriptions.opml`。旧版无法导出的目标（例如频道查询失败的 Telegram 频道）请保留旧库，按下方步骤离线导出。逐目标确认 OPML 文件已生成且包含预期源，再清理 RSS 数据。
+2. 升级 Core 后，在安装、启用或从源码启动新版 RSS 前清理旧数据。
+   - **通过归档安装。** 执行 `alonabot uninstall alonabot-plugin-rss --purge-data` 核对清理范围，再加 `--yes` 确认。执行 `alonabot install <新归档> --yes` 重装。若插件处于停用状态，执行 `alonabot enable alonabot-plugin-rss`。这些命令使用同一个 Core 数据目录。
+   - **从源码运行。** 先停止 Core，再将数据目录下的 `plugins/alonabot-plugin-rss/dev.sqlite` 及存在的 `-wal`、`-shm` 文件移出。保留 `config.json`，用升级后的源码重新启动。
+3. 在对应的会话或话题上传 `.opml` 文件。导入 Telegram 频道时，在文件说明中附上频道数字 ID。`/import` 会显示上传指引。导入后用 `/list` 确认新订阅。
+
+### 从数据库备份离线导出 OPML
+
+停止旧 Core，将 RSS 的 SQLite 数据库和存在的 `-wal`、`-shm` 文件一并复制到备份目录。从源码运行的库位于 Core 数据目录下的 `plugins/alonabot-plugin-rss/dev.sqlite`，归档安装的库位于 `plugins/alonabot-plugin-rss/generations/<当前活动代次>/db.sqlite`。确认新订阅后再处置备份。
+
+先填写备份路径并原样运行其余命令，列出目标。然后取消第二条 `set -l target` 的注释，填入目标的 `instance`、完整 `session`（含 `#话题`）和新的输出文件名，再运行一次。OPML 用源 URL 作标签。导出后核对源数量与 `feeds` 列相符，并检查文件中的 `xmlUrl` 是否包含预期源。
+
+```fish
+set -l database "/path/to/backup/dev.sqlite"
+set -l target
+# set -l target "test" "telegram:-1001234567890" "subscriptions-channel.opml"
+
+uv run --no-project python -c '
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+import sys
+import xml.etree.ElementTree as xml
+
+database, *target = sys.argv[1:]
+uri = Path(database).resolve().as_uri() + "?mode=ro"
+with closing(sqlite3.connect(uri, uri=True)) as db:
+    if not target:
+        print("instance\tsession\tfeeds")
+        for instance, session, feeds in db.execute("""
+            SELECT instance, session, COUNT(*)
+            FROM subscriptions
+            GROUP BY instance, session
+            ORDER BY instance, session
+        """):
+            print(f"{instance}\t{session}\t{feeds}")
+        sys.exit(0)
+
+    instance, session, output = target
+    rows = db.execute("""
+        SELECT source.url
+        FROM subscriptions AS sub
+        LEFT JOIN sources AS source ON source.id = sub.source_id
+        WHERE sub.instance = ? AND sub.session = ?
+        ORDER BY sub.id
+    """, (instance, session)).fetchall()
+if not rows or any(not url for (url,) in rows):
+    raise SystemExit("No subscriptions for this target, or a source URL is missing")
+
+root = xml.Element("opml", version="2.0")
+body = xml.SubElement(root, "body")
+for (url,) in rows:
+    xml.SubElement(body, "outline", type="rss", text=url, xmlUrl=url)
+with Path(output).open("xb") as file:
+    xml.ElementTree(root).write(file, encoding="utf-8", xml_declaration=True)
+print(f"Exported {len(rows)} feeds to {output}")
+' "$database" $target
+```
+
 ## 配置
 
 在 Core 的插件配置页面修改；开发模式可编辑忽略的数据目录下插件 config.json。字段以 [schema](../plugin_config_schema.json) 为准。

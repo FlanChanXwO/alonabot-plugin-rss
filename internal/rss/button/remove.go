@@ -8,7 +8,7 @@ import (
 )
 
 // Remove 删除已授权的订阅。
-func Remove(c *sdk.EventContext, value Value) error {
+func Remove(c *sdk.ButtonContext, value Value) error {
 	if _, err := authorize(c, value); err != nil {
 		return failure(c, err)
 	}
@@ -20,7 +20,7 @@ func Remove(c *sdk.EventContext, value Value) error {
 }
 
 // Clear 删除目标范围的全部订阅。
-func Clear(c *sdk.EventContext, value Value) error {
+func Clear(c *sdk.ButtonContext, value Value) error {
 	target, err := subscription.AuthorizeTarget(c, value.Target)
 	if err != nil {
 		return failure(c, err)
@@ -39,7 +39,7 @@ func Clear(c *sdk.EventContext, value Value) error {
 }
 
 // Cancel 关闭已授权的清空确认。
-func Cancel(c *sdk.EventContext, value Value) error {
+func Cancel(c *sdk.ButtonContext, value Value) error {
 	if _, err := subscription.AuthorizeTarget(c, value.Target); err != nil {
 		return failure(c, err)
 	}
