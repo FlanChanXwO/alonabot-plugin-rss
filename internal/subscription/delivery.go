@@ -5,11 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/errcode"
-	"github.com/AlonaBot/AlonaBot/sdk/message"
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 	"log/slog"
 	"regexp"
 	"sort"
@@ -17,6 +12,12 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/send"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // SendInterval 沿用原项目同目标每条物理消息三点五秒的发送节奏。
@@ -67,6 +68,16 @@ func Deliver(ctx context.Context, settings Settings, now time.Time) error {
 	})
 	for _, sub := range subscriptions {
 		if sub.Paused {
+			continue
+		}
+		// 旧 SID 的平台前缀可能恰好是另一个实例名。
+		instance, _, _, _, parseErr := message.ParseSID(sub.Session)
+		if parseErr != nil {
+			slog.WarnContext(ctx, "RSS skipped delivery for an invalid subscription session", "subscription_id", sub.ID, "instance", sub.Instance, "error", parseErr)
+			continue
+		}
+		if instance != sub.Instance {
+			slog.WarnContext(ctx, "RSS skipped delivery for a subscription assigned to a different instance", "subscription_id", sub.ID, "instance", sub.Instance, "session_instance", instance)
 			continue
 		}
 		destination := Destination{Key: sub.Instance + "|" + sub.Session}
@@ -201,7 +212,7 @@ func deliverStep(ctx context.Context, db *gorm.DB, settings Settings, now time.T
 	if err = saveDelivery(db, &delivery); err != nil {
 		return err
 	}
-	result, sendErr := sdk.Send(ctx, sub.Session, chain, sdk.Via(sub.Instance), sdk.RequireOriginalSegmentIndexes())
+	result, sendErr := send.Send(ctx, sub.Session, chain, send.Options{KeepSegmentIndexes: true})
 	if result == nil && rejectedBeforeSend(sendErr) {
 		result = &message.SendResult{Status: message.SendRejected}
 	}

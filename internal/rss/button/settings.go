@@ -3,11 +3,13 @@ package button
 
 import (
 	"fmt"
+	"strconv"
+
 	"github.com/AlonaBot/AlonaBot/sdk"
 	sdkbutton "github.com/AlonaBot/AlonaBot/sdk/button"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/send"
 	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
-	"strconv"
 )
 
 // Value 携带回调操作的目标和订阅编号。
@@ -17,25 +19,25 @@ type Value struct {
 }
 
 // SelectAction 打开某一订阅的设置。
-var SelectAction = sdkbutton.Define[Value]("rss.select")
+var SelectAction = sdkbutton.Button[Value]("rss.select")
 
 // PauseAction 切换订阅暂停状态。
-var PauseAction = sdkbutton.Define[Value]("rss.pause")
+var PauseAction = sdkbutton.Button[Value]("rss.pause")
 
 // TelegraphAction 切换阅读页开关。
-var TelegraphAction = sdkbutton.Define[Value]("rss.telegraph")
+var TelegraphAction = sdkbutton.Button[Value]("rss.telegraph")
 
 // TagAction 展示标签修改命令。
-var TagAction = sdkbutton.Define[Value]("rss.tag")
+var TagAction = sdkbutton.Button[Value]("rss.tag")
 
 // RemoveAction 删除选中的订阅。
-var RemoveAction = sdkbutton.Define[Value]("rss.remove")
+var RemoveAction = sdkbutton.Button[Value]("rss.remove")
 
 // ClearAction 确认清空目标的订阅。
-var ClearAction = sdkbutton.Define[Value]("rss.clear")
+var ClearAction = sdkbutton.Button[Value]("rss.clear")
 
 // CancelAction 取消清空操作。
-var CancelAction = sdkbutton.Define[Value]("rss.cancel")
+var CancelAction = sdkbutton.Button[Value]("rss.cancel")
 
 type translator interface{ T(string, ...any) string }
 
@@ -67,7 +69,7 @@ func Selection(target subscription.Target, rows []subscription.Listing, remove b
 
 // SendSettings 发送订阅设置与操作按钮。
 func SendSettings(c *sdk.CommandContext, row subscription.Listing) error {
-	_, err := c.Send(settingsContent(c, row))
+	_, err := c.Send(settingsContent(c, row), send.Options{ReplyConfig: true})
 	return err
 }
 
@@ -76,17 +78,17 @@ func ClearButton(confirm, cancel string, target subscription.Target) message.Seg
 	value := Value{Target: target}
 	return message.Buttons([]message.Button{ClearAction.Button(confirm, value), CancelAction.Button(cancel, value)})
 }
-func authorize(c *sdk.EventContext, value Value) (subscription.Listing, error) {
+func authorize(c *sdk.ButtonContext, value Value) (subscription.Listing, error) {
 	target, err := subscription.AuthorizeTarget(c, value.Target)
 	if err != nil {
 		return subscription.Listing{}, err
 	}
 	return subscription.Select(c, target, strconv.FormatUint(uint64(value.ID), 10))
 }
-func failure(c *sdk.EventContext, err error) error {
+func failure(c *sdk.ButtonContext, err error) error {
 	return c.Reply(c.T("error", "error", err.Error()))
 }
-func editSettings(c *sdk.EventContext, row subscription.Listing) error {
+func editSettings(c *sdk.ButtonContext, row subscription.Listing) error {
 	_, err := c.Edit(c.Event().Ref(), settingsContent(c, row))
 	return err
 }

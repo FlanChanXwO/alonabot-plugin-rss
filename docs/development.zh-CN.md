@@ -15,32 +15,40 @@ cd alonabot-plugin-rss
 
 更新共享技能时执行 `git submodule update --remote .shared/plugin-template`，审阅变化后提交子模块引用。CI 在检出时初始化子模块。本机 Git 需支持软链接；Windows 检出时应启用符号链接支持。
 
+## 直接运行或嵌入宿主
+
+在仓库根目录执行 `go run ./cmd/alonabot-plugin-rss`，输入 `/ping`，按 Ctrl-C 停止。终端模式默认使用 `data/` 目录。
+
+Go 宿主导入 `github.com/FlanChanXwO/alonabot-plugin-rss`，用 `embedded.New().Plugin(plugin.New()).Start(ctx)` 启动 Core。停止时取消 context，再调用返回的 Core 的 `Wait()`。
+
+`New()` 通过 `component.FromFS` 读取嵌入的清单、配置 Schema 和翻译。CLI 注入的工程资源优先。`alonabot pack` 生成自己的组件进程入口。使用可选标量参数的命令用 `.Args("tail")` 声明参数名，让普通 Go 构建保留原有用法显示。
+
 ## 使用匹配的 CLI
 
 从插件根目录执行：
 
 ```fish
-go get github.com/AlonaBot/AlonaBot@latest
 go mod download github.com/AlonaBot/AlonaBot
 set -l sdk (go list -m -f '{{.Dir}}' github.com/AlonaBot/AlonaBot)
 env GOTOOLCHAIN=(go env GOVERSION) go -C "$sdk" install ./cmd/alonabot
 alonabot run . --data-dir ./data
 ```
 
-CLI 与插件使用同一个 SDK 和 Go 工具链，避免生成器读取不同版本的导出数据。go.mod 记录实际解析版本，CI／发行继续沿用模板的 @latest 策略。
+CLI 与插件使用同一个 SDK 和 Go 工具链，避免生成器读取不同版本的导出数据。CI 和发行用 `@upgrade` 获取更新的 SDK，并以 `go.mod` 记录的版本为下限。
 
 ## 验证
 
 ```fish
 go build ./...
 go vet ./...
+go test ./...
 go test -race ./...
 golangci-lint run
 alonabot check .
 alonabot test .
 ```
 
-plugin_test.go 通过公开 New、真实 Core、SQLite 和测试 Adapter 验证订阅、设置按钮、隔离、刷新、GIF 上传与 OPML 导出。局部回归写入忽略的 *_local_test.go；不为测试增加生产导出符号。模拟端验证与真实 Telegram 联调分别记录。五平台构建与归档见[发行指南](releasing.zh-CN.md)。
+`plugin_test.go` 用 `plugintest.New(t).Plugin(p).Config(p, config).Start()` 启动 Core、SQLite 和测试 Adapter，验证订阅、设置按钮、隔离、刷新、GIF 上传与 OPML 导出。局部回归写入忽略的 *_local_test.go；不为测试增加生产导出符号。模拟端验证与真实 Telegram 联调分别记录。五平台构建与归档见[发行指南](releasing.zh-CN.md)。
 
 ## 定位故障
 

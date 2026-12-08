@@ -7,11 +7,10 @@ RSS/Atom subscriptions, topic-scoped management, media delivery and OPML import/
 ```fish
 git clone --recurse-submodules https://github.com/FlanChanXwO/alonabot-plugin-rss.git
 cd alonabot-plugin-rss
-go get github.com/AlonaBot/AlonaBot@latest
-alonabot run . --data-dir ./data
+go run ./cmd/alonabot-plugin-rss
 ```
 
-Use a CLI built from the selected SDK; see [development](docs/development.md). In a conversation:
+Type `/ping` in the terminal to get `pong`. Press Ctrl-C to stop. Run `alonabot run . --data-dir ./data` with a [matching CLI](docs/development.md) for development with hot reload. In a conversation, use:
 
 ```text
 /sub https://example.com/feed.xml
@@ -21,4 +20,4 @@ Use a CLI built from the selected SDK; see [development](docs/development.md). I
 
 GIFs are downloaded, checked and uploaded through the framework for native Telegram animation delivery. Images and videos form albums. MP4 animations are videos, audio is sent as files, and notifications follow framework defaults. Subscription settings are isolated by instance and conversation/topic.
 
-See [usage](docs/usage.md) for commands, templates, Telegraph, permissions and failure handling, and the [documentation index](docs/index.md) for development. This is a private repository; runtime data and configuration stay in ignored data/ paths.
+See [usage](docs/usage.md) for commands, the upgrade from Core v0.5.0, templates, Telegraph, permissions and delivery troubleshooting. See the [documentation index](docs/index.md) for development. This is a private repository; runtime data and configuration stay in ignored data/ paths.

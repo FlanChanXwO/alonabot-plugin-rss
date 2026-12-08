@@ -6,7 +6,7 @@ import (
 )
 
 // ToggleTelegraph 切换阅读页设置并刷新按钮消息。
-func ToggleTelegraph(c *sdk.EventContext, value Value) error {
+func ToggleTelegraph(c *sdk.ButtonContext, value Value) error {
 	row, err := authorize(c, value)
 	if err != nil {
 		return failure(c, err)
