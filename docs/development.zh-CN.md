@@ -34,7 +34,7 @@ env GOTOOLCHAIN=(go env GOVERSION) go -C "$sdk" install ./cmd/alonabot
 alonabot run . --data-dir ./data
 ```
 
-CLI 与插件使用同一个 SDK 和 Go 工具链，避免生成器读取不同版本的导出数据。CI 和发行用 `@upgrade` 获取更新的 SDK，并以 `go.mod` 记录的版本为下限。
+CLI 与插件使用同一个 SDK 和 Go 工具链，避免生成器读取不同版本的导出数据。CI 和发行均使用 `go.mod` 锁定的 SDK。
 
 ## 验证
 
