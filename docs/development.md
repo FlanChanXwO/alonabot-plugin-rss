@@ -34,7 +34,7 @@ env GOTOOLCHAIN=(go env GOVERSION) go -C "$sdk" install ./cmd/alonabot
 alonabot run . --data-dir ./data
 ```
 
-Use the same SDK and Go toolchain for the CLI and plugin to avoid export-data generator incompatibilities. CI and release builds use `@upgrade` to pick up newer SDK versions while keeping the version in `go.mod` as the minimum.
+Use the same SDK and Go toolchain for the CLI and plugin to avoid export-data generator incompatibilities. CI and release builds use the SDK pinned in `go.mod`.
 
 ## Verify
 

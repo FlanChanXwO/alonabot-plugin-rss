@@ -23,9 +23,6 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Upgrade SDK
-        run: go get github.com/AlonaBot/AlonaBot@upgrade
-
       - name: Build matching SDK CLI with component toolchain
         run: |
           go mod download github.com/AlonaBot/AlonaBot
