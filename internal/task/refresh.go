@@ -2,10 +2,20 @@
 package task
 
 import (
+	"sync"
+	"time"
+
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
-	"sync"
 )
+
+// Register 为 p 创建独立的刷新与投递任务；同类任务仅在本插件实例内串行。
+func Register(p *sdk.Plugin) {
+	poller := &Poller{}
+	dispatcher := &Dispatcher{}
+	p.Every("rss.refresh", time.Minute).Handle(poller.Refresh)
+	p.Every("rss.deliver", subscription.SendInterval).Handle(dispatcher.Deliver)
+}
 
 // Poller 持有一个插件实例的刷新互斥锁。
 type Poller struct{ mu sync.Mutex }

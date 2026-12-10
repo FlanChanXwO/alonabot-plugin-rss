@@ -21,7 +21,7 @@ From the repository root, run `go run ./cmd/alonabot-plugin-rss`, enter `/ping` 
 
 Import `github.com/FlanChanXwO/alonabot-plugin-rss` in a Go host and start Core with `embedded.New().Plugin(plugin.New()).Start(ctx)`. Cancel the context and call `Wait()` on the returned Core to stop it.
 
-`New()` uses `component.FromFS` to load the embedded manifest, configuration schema and translations. CLI-injected project resources take precedence. `alonabot pack` generates its own component process entry point. Commands with optional scalar arguments specify their names with `.Args("tail")` so plain Go builds retain the same usage.
+`New()` uses `component.FromFS` to load the embedded manifest, configuration schema and translations. CLI-injected project resources take precedence. `alonabot pack` generates its own component process entry point. Chat commands share the optional raw `tail` parameter declared by SDK tags in [the route table](../internal/handler/routes.go). Omission means an empty string, including in plain Go builds.
 
 ## Build a matching CLI
 

@@ -2,14 +2,21 @@ package handler
 
 import (
 	"fmt"
+	"strings"
+
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
-	"strings"
 )
 
 // Check 展示源抓取与当前投递错误。
-func Check(c *sdk.CommandContext, tail string) error {
-	target, _, err := input(c, tail)
+//
+// 参数：
+//   - c：当前会话的权限与回复上下文。
+//   - in：可附目标频道；默认检查当前会话。
+//
+// 返回：回复发送失败时返回错误。
+func Check(c *sdk.CommandContext, in commandInput) error {
+	target, _, err := input(c, in.Tail)
 	if err != nil {
 		return failed(c, err)
 	}

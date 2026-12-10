@@ -2,16 +2,23 @@ package handler
 
 import (
 	"fmt"
-	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
 	"math"
 	"strconv"
 	"time"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
 )
 
 // SetInterval 按分钟设置一个或多个订阅的刷新间隔。
-func SetInterval(c *sdk.CommandContext, tail string) error {
-	target, args, err := input(c, tail)
+//
+// 参数：
+//   - c：当前会话的权限与回复上下文。
+//   - in：分钟数及至少一个订阅编号。
+//
+// 返回：回复发送失败时返回错误。
+func SetInterval(c *sdk.CommandContext, in commandInput) error {
+	target, args, err := input(c, in.Tail)
 	if err != nil {
 		return failed(c, err)
 	}

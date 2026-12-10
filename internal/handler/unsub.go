@@ -2,13 +2,19 @@ package handler
 
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/rss/button"
+	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/button"
 	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
 )
 
 // Unsubscribe 删除指定订阅，缺少参数时展示选择按钮。
-func Unsubscribe(c *sdk.CommandContext, tail string) error {
-	target, args, err := input(c, tail)
+//
+// 参数：
+//   - c：当前会话的权限与回复上下文。
+//   - in：订阅编号或 URL；不填则显示选择按钮。
+//
+// 返回：回复发送失败时返回错误。
+func Unsubscribe(c *sdk.CommandContext, in commandInput) error {
+	target, args, err := input(c, in.Tail)
 	if err != nil {
 		return failed(c, err)
 	}

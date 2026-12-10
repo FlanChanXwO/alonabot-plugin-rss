@@ -11,8 +11,14 @@ import (
 )
 
 // Export 上传当前目标的 OPML 文件并回复。
-func Export(c *sdk.CommandContext, tail string) error {
-	target, _, err := input(c, tail)
+//
+// 参数：
+//   - c：当前会话的权限与回复上下文。
+//   - in：可附目标频道；不填时导出当前会话的源列表。
+//
+// 返回：文件上传或发送失败时返回错误。
+func Export(c *sdk.CommandContext, in commandInput) error {
+	target, _, err := input(c, in.Tail)
 	if err != nil {
 		return failed(c, err)
 	}

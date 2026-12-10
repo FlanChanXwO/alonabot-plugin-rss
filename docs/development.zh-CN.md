@@ -21,7 +21,7 @@ cd alonabot-plugin-rss
 
 Go 宿主导入 `github.com/FlanChanXwO/alonabot-plugin-rss`，用 `embedded.New().Plugin(plugin.New()).Start(ctx)` 启动 Core。停止时取消 context，再调用返回的 Core 的 `Wait()`。
 
-`New()` 通过 `component.FromFS` 读取嵌入的清单、配置 Schema 和翻译。CLI 注入的工程资源优先。`alonabot pack` 生成自己的组件进程入口。使用可选标量参数的命令用 `.Args("tail")` 声明参数名，让普通 Go 构建保留原有用法显示。
+`New()` 通过 `component.FromFS` 读取嵌入的清单、配置 Schema 和翻译。CLI 注入的工程资源优先。`alonabot pack` 生成自己的组件进程入口。聊天命令在[路由表](../internal/handler/routes.go)通过 SDK 标签声明可选原文参数 `tail`，未填写时为空字符串，普通 Go 构建也遵循同一规则。
 
 ## 使用匹配的 CLI
 

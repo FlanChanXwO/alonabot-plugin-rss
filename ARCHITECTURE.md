@@ -6,20 +6,20 @@
 
 `A → B` 表示 A import B。允许的本仓依赖如下；其余跨包边禁止，Go 编译检查循环依赖。
 
-- `cmd/alonabot-plugin-rss → 根 plugin 包 → internal/rss`
-- `internal/rss → handler、button、task、subscription`
+- `cmd/alonabot-plugin-rss → 根 plugin 包`
+- `根 plugin 包 → internal/handler、internal/button、internal/task、internal/subscription`
 - `handler → button、subscription`
 - `button → subscription`
 - `task → subscription`
 - `subscription` 依赖 SDK、标准库、gofeed、x/net/html 和 SDK 已有的 GORM。
 
-注册直接使用具名函数。源模型、数据库操作、HTML 与 OPML 处理按职责就近定义；没有通用 Commands、Manager 或全局数据库对象。
+聊天命令在 internal/handler/routes.go 按声明顺序注册，默认空原文参数由 SDK 标签绑定；按钮、OPML 文件事件和任务各有独立注册入口。源模型、数据库操作、HTML 与 OPML 处理按职责就近定义；没有通用 Commands、Manager 或全局数据库对象。
 
 ## 业务与状态
 
 | 所有者 | 职责与副作用 |
 | --- | --- |
-| 根入口、internal/rss | 每次 New 创建独立插件；注册迁移、路由、调度和配置检查 |
+| 根 plugin 包 | 每次 New 创建独立插件；注册迁移、路由、调度和配置检查 |
 | handler | 命令参数、文件接收、用户回复；调用业务函数 |
 | button | 类型化按钮值、逐次鉴权和设置消息更新 |
 | task | 每个插件实例自己的刷新锁、发送锁；连接 SDK 调度 |

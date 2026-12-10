@@ -2,12 +2,19 @@ package handler
 
 import (
 	"fmt"
+	"strings"
+
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/event"
 	"github.com/AlonaBot/AlonaBot/sdk/media"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
-	"strings"
 )
+
+// RegisterDocuments 注册私聊、群组及频道的 OPML 附件入口；保留 rss.opml 路由 ID。
+func RegisterDocuments(p *sdk.Plugin) {
+	p.OnMessage().ID("rss.opml").Filter(event.MessageFilter{ChatTypes: []message.ChatType{message.ChatPrivate, message.ChatGroup, message.ChatChannel}}).Rule(IsOPML).Handle(Document)
+}
 
 // IsOPML 仅匹配尚未被命令消费的 OPML 文件消息。
 func IsOPML(c *sdk.RuleContext) (bool, error) {

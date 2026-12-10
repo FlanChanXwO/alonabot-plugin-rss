@@ -6,8 +6,14 @@ import (
 )
 
 // PauseAll 暂停当前目标的全部订阅。
-func PauseAll(c *sdk.CommandContext, tail string) error {
-	target, _, err := input(c, tail)
+//
+// 参数：
+//   - c：当前会话的权限与回复上下文。
+//   - in：可附目标频道；不填时暂停当前会话订阅。
+//
+// 返回：回复发送失败时返回错误。
+func PauseAll(c *sdk.CommandContext, in commandInput) error {
+	target, _, err := input(c, in.Tail)
 	if err != nil {
 		return failed(c, err)
 	}
