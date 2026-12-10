@@ -1,7 +1,5 @@
 # 订阅与管理 RSS
 
-[English](usage.md)
-
 在已配置的 AlonaBot 会话发送 `/sub https://example.com/feed.xml`。首次订阅以现有条目建立基线，之后推送新增内容；`/list` 查看编号，`/set` 打开设置按钮。
 
 ## 命令
@@ -89,7 +87,7 @@ print(f"Exported {len(rows)} feeds to {output}")
 
 ## 配置
 
-在 Core 的插件配置页面修改；开发模式可编辑忽略的数据目录下插件 config.json。字段以 [schema](../plugin_config_schema.json) 为准。
+在 Core 的插件配置页面修改；开发模式可编辑忽略的数据目录下插件 config.json。字段以 [schema](../../plugin_config_schema.json) 为准。
 
 | 字段 | 默认值与用途 |
 | --- | --- |

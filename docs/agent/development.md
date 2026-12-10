@@ -1,8 +1,6 @@
 # 开发 RSS 插件
 
-[English](development.md)
-
-使用 asdf 管理的 Go 1.27.3 或兼容版本。入口与依赖边见 [ARCHITECTURE.md](../ARCHITECTURE.md)。工程身份已完成模板重命名。
+使用 asdf 管理的 Go 1.27.3 或兼容版本。入口与依赖边见 [ARCHITECTURE.md](../../ARCHITECTURE.md)。工程身份已完成模板重命名。
 
 ## 克隆与共享技能
 
@@ -21,7 +19,7 @@ cd alonabot-plugin-rss
 
 Go 宿主导入 `github.com/FlanChanXwO/alonabot-plugin-rss`，用 `embedded.New().Plugin(plugin.New()).Start(ctx)` 启动 Core。停止时取消 context，再调用返回的 Core 的 `Wait()`。
 
-`New()` 通过 `component.FromFS` 读取嵌入的清单、配置 Schema 和翻译。CLI 注入的工程资源优先。`alonabot pack` 生成自己的组件进程入口。聊天命令在[路由表](../internal/handler/routes.go)通过 SDK 标签声明可选原文参数 `tail`，未填写时为空字符串，普通 Go 构建也遵循同一规则。
+`New()` 通过 `component.FromFS` 读取嵌入的清单、配置 Schema 和翻译。CLI 注入的工程资源优先。`alonabot pack` 生成自己的组件进程入口。聊天命令在[路由表](../../internal/handler/routes.go)通过 SDK 标签声明可选原文参数 `tail`，未填写时为空字符串，普通 Go 构建也遵循同一规则。
 
 ## 使用匹配的 CLI
 
@@ -48,7 +46,7 @@ alonabot check .
 alonabot test .
 ```
 
-`plugin_test.go` 用 `plugintest.New(t).Plugin(p).Config(p, config).Start()` 启动 Core、SQLite 和测试 Adapter，验证订阅、设置按钮、隔离、刷新、GIF 上传与 OPML 导出。局部回归写入忽略的 *_local_test.go；不为测试增加生产导出符号。模拟端验证与真实 Telegram 联调分别记录。五平台构建与归档见[发行指南](releasing.zh-CN.md)。
+`plugin_test.go` 用 `plugintest.New(t).Plugin(p).Config(p, config).Start()` 启动 Core、SQLite 和测试 Adapter，验证订阅、设置按钮、隔离、刷新、GIF 上传与 OPML 导出。局部回归写入忽略的 *_local_test.go；不为测试增加生产导出符号。模拟端验证与真实 Telegram 联调分别记录。五平台构建与归档见[发行指南](releasing.md)。
 
 ## 定位故障
 

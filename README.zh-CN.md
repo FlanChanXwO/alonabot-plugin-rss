@@ -14,7 +14,7 @@
 
 ## 安装
 
-按 Core 所在系统和架构[构建安装包](docs/releasing.zh-CN.md)，然后运行 `alonabot install <安装包路径> --yes`。从 Core v0.5.0 开发版升级前，先看[迁移步骤](docs/usage.zh-CN.md#从-core-v050-开发版升级)。
+按 Core 所在系统和架构[构建安装包](docs/agent/releasing.md)，然后运行 `alonabot install <安装包路径> --yes`。从 Core v0.5.0 开发版升级前，先看[迁移步骤](docs/agent/usage.md#从-core-v050-开发版升级)。
 
 ## 使用
 
@@ -25,4 +25,4 @@
 | 设置 | `/set 1` | 打开编号 1 的设置按钮；省略编号可选择订阅 |
 | 修改间隔 | `/setinterval 15 1` | 将编号 1 的订阅间隔改为 15 分钟 |
 
-在群组和频道中管理订阅需要管理员权限。权限、OPML、配置和投递恢复见[使用指南](docs/usage.zh-CN.md)；从源码运行见[开发指南](docs/development.zh-CN.md)。
+在群组和频道中管理订阅需要管理员权限。权限、OPML、配置和投递恢复见[使用指南](docs/agent/usage.md)；从源码运行见[开发指南](docs/agent/development.md)。

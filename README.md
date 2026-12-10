@@ -14,7 +14,7 @@ Subscribe a conversation or topic to RSS and Atom feeds. The first fetch records
 
 ## Install
 
-[Build an archive](docs/releasing.md) for the operating system and architecture running Core, then install it with `alonabot install <archive> --yes`. If upgrading from the v0.5.0 development Core, read the [migration steps](docs/usage.md#upgrade-from-core-v050-development) first.
+[Build an archive (Chinese)](docs/agent/releasing.md) for the operating system and architecture running Core, then install it with `alonabot install <archive> --yes`. If upgrading from the v0.5.0 development Core, read the [migration steps (Chinese)](docs/agent/usage.md#从-core-v050-开发版升级) first.
 
 ## Usage
 
@@ -25,4 +25,4 @@ Subscribe a conversation or topic to RSS and Atom feeds. The first fetch records
 | Configure | `/set 1` | Open buttons for subscription 1; omit the ID to choose a feed |
 | Change interval | `/setinterval 15 1` | Set subscription 1's interval to 15 minutes |
 
-Group and channel management requires administrator permission. See the [usage guide](docs/usage.md) for permissions, OPML, configuration and delivery recovery, or the [development guide](docs/development.md) to run from source.
+Group and channel management requires administrator permission. See the [usage guide (Chinese)](docs/agent/usage.md) for permissions, OPML, configuration and delivery recovery, or the [development guide (Chinese)](docs/agent/development.md) to run from source.
