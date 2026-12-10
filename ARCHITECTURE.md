@@ -13,7 +13,7 @@
 - `task → subscription`
 - `subscription` 依赖 SDK、标准库、gofeed、x/net/html 和 SDK 已有的 GORM。
 
-聊天命令在 internal/handler/routes.go 按声明顺序注册，默认空原文参数由 SDK 标签绑定；按钮、OPML 文件事件和任务各有独立注册入口。源模型、数据库操作、HTML 与 OPML 处理按职责就近定义；没有通用 Commands、Manager 或全局数据库对象。
+16 条聊天命令按[路由表](internal/handler/routes.go)的声明顺序注册，默认空原文参数由 SDK 标签绑定。[按钮入口](internal/button/button.go)直接注册 7 个固定 action；OPML 文件事件和定时任务各有独立入口。源模型、数据库操作、HTML 与 OPML 处理按职责就近定义；没有通用 Commands、Manager 或全局数据库对象。
 
 ## 业务与状态
 

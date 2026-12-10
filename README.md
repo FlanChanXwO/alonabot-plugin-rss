@@ -1,20 +1,12 @@
 # AlonaBot RSS
 
-[简体中文](README.zh-CN.md)
+<a href="https://hits.sh/github.com/FlanChanXwO/alonabot-plugin-rss/"><img src="https://hits.sh/github.com/FlanChanXwO/alonabot-plugin-rss.svg?style=flat-square&amp;label=Views&amp;color=22B8CF" alt="Views"></a> · [简体中文](README.zh-CN.md)
 
-Subscribe a conversation or topic to RSS and Atom feeds. The first fetch records the existing entries without posting them; later entries are delivered with their text and supported media.
+Subscribe a conversation or topic to RSS and Atom feeds. The first fetch records existing entries without sending them; later entries are delivered with their text and supported media.
 
-## Run from source
+## Install
 
-Use Go 1.27.3 and an account with access to this repository and its template submodule.
-
-```sh
-git clone --recurse-submodules https://github.com/FlanChanXwO/alonabot-plugin-rss.git
-cd alonabot-plugin-rss
-go run ./cmd/alonabot-plugin-rss
-```
-
-Send `/ping` in the console; it should reply `pong`. Press Ctrl-C to stop. See [development](docs/development.md) to run with a matching AlonaBot CLI.
+[Build an archive](docs/releasing.md) for the operating system and architecture running Core, then install it with `alonabot install <archive> --yes`. If upgrading from the v0.5.0 development Core, read the [migration steps](docs/usage.md#upgrade-from-core-v050-development) first.
 
 ## Usage
 
@@ -25,14 +17,4 @@ Send `/ping` in the console; it should reply `pong`. Press Ctrl-C to stop. See [
 | Configure | `/set 1` | Open buttons for subscription 1; omit the ID to choose a feed |
 | Change interval | `/setinterval 15 1` | Set subscription 1's interval to 15 minutes |
 
-Use a real feed URL in place of the example. Subscriptions and delivery progress are separate per instance and conversation/topic. Group and channel management requires administrator permission. OPML import/export transfers feed URLs, **not** tags, pause state or delivery progress.
-
-## Configuration
-
-| Field | Default | Purpose |
-| --- | --- | --- |
-| `refresh_minutes` | `10` | Initial interval for new subscriptions |
-| `preview_characters` | `400` | Article preview length; `0` disables it |
-| `allowed_users` | `[]` | Restrict who can manage feeds; normal chat permissions still apply |
-
-See the [usage guide](docs/usage.md) for all commands, Telegram channels, media, templates, Telegraph and delivery recovery. See the [architecture](ARCHITECTURE.md) for storage and scheduling.
+Group and channel management requires administrator permission. See the [usage guide](docs/usage.md) for permissions, OPML, configuration and delivery recovery, or the [development guide](docs/development.md) to run from source.
