@@ -41,6 +41,7 @@ var CancelAction = sdkbutton.Button[Value]("rss.cancel")
 
 type translator interface{ T(string, ...any) string }
 
+// settingsContent 按订阅当前状态构造设置正文和带目标范围的操作按钮。
 func settingsContent(c translator, row subscription.Listing) message.Chain {
 	value := Value{Target: subscription.Target{Instance: row.Instance, Session: row.Session}, ID: row.ID}
 	state := c.T("active")
@@ -78,6 +79,8 @@ func ClearButton(confirm, cancel string, target subscription.Target) message.Seg
 	value := Value{Target: target}
 	return message.Buttons([]message.Button{ClearAction.Button(confirm, value), CancelAction.Button(cancel, value)})
 }
+
+// authorize 重新校验点击者对目标的权限，再读取该目标中的订阅。
 func authorize(c *sdk.ButtonContext, value Value) (subscription.Listing, error) {
 	target, err := subscription.AuthorizeTarget(c, value.Target)
 	if err != nil {
@@ -85,9 +88,13 @@ func authorize(c *sdk.ButtonContext, value Value) (subscription.Listing, error) 
 	}
 	return subscription.Select(c, target, strconv.FormatUint(uint64(value.ID), 10))
 }
+
+// failure 将操作错误按当前会话语言回复。
 func failure(c *sdk.ButtonContext, err error) error {
 	return c.Reply(c.T("error", "error", err.Error()))
 }
+
+// editSettings 使用订阅最新状态编辑触发点击的设置消息。
 func editSettings(c *sdk.ButtonContext, row subscription.Listing) error {
 	_, err := c.Edit(c.Event().Ref(), settingsContent(c, row))
 	return err

@@ -76,6 +76,7 @@ type Destination struct {
 	NextSend time.Time
 }
 
+// database 取得受管 GORM 连接，并绑定当前调用上下文。
 func database(ctx context.Context) (*gorm.DB, error) {
 	db, err := gormdb.Open(ctx)
 	if err != nil {

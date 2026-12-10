@@ -14,6 +14,8 @@ import (
 const defaultHTMLTemplate = "<b>{{.SourceTitle}}</b>\n<a href=\"{{.RawLink}}\">{{.ContentTitle}}</a>{{if .PreviewText}}\n{{.PreviewText}}{{end}}{{if .EnableTelegraph}}\n{{.TelegraphURL}}{{end}}{{if .Tags}}\n{{.Tags}}{{end}}"
 const defaultMarkdownTemplate = "**{{.SourceTitle}}**\n[{{.ContentTitle}}]({{.RawLink}}){{if .PreviewText}}\n{{.PreviewText}}{{end}}{{if .EnableTelegraph}}\n{{.TelegraphURL}}{{end}}{{if .Tags}}\n{{.Tags}}{{end}}"
 const maxCaptionUnits = 1024 // Telegram caption 使用 UTF-16 码元。
+
+// parseTemplate 按消息格式选择默认模板，解析自定义模板并报告缺失字段错误。
 func parseTemplate(s Settings) (*template.Template, error) {
 	text := s.Template
 	if text == "" {
@@ -28,6 +30,8 @@ func parseTemplate(s Settings) (*template.Template, error) {
 	}
 	return parsed, nil
 }
+
+// plainHTML 提取 HTML 正文与段落换行，跳过 script 和 style 内容。
 func plainHTML(body string) string {
 	document, err := html.Parse(strings.NewReader(body))
 	if err != nil {
@@ -55,6 +59,8 @@ func plainHTML(body string) string {
 	walk(document)
 	return strings.TrimSpace(text.String())
 }
+
+// render 按当前模板和订阅设置渲染正文及媒体说明，并转义插入的文本。
 func render(entry Entry, source Source, sub Subscription, settings Settings, telegraph string) (message.Segment, string, error) {
 	preview := []rune(plainHTML(entry.Body))
 	if len(preview) > settings.PreviewCharacters {
@@ -97,9 +103,13 @@ func captionLinks(text string, links ...string) string {
 	}
 	return text
 }
+
+// escapeMarkdown 转义模板插值中 Markdown 的特殊字符。
 func escapeMarkdown(s string) string {
 	return strings.NewReplacer("\\", "\\\\", "*", "\\*", "_", "\\_", "[", "\\[", "]", "\\]", "(", "\\(", ")", "\\)", "`", "\\`").Replace(s)
 }
+
+// richHTML 将 HTML 转为文本和 UTF-16 偏移的消息实体。
 func richHTML(body string) (message.TextSegment, error) {
 	document, err := html.Parse(strings.NewReader(body))
 	if err != nil {

@@ -13,6 +13,7 @@ import (
 	"time"
 )
 
+// validateURL 校验外部源地址为带主机且未嵌入凭据的 HTTP 或 HTTPS URL。
 func validateURL(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -23,6 +24,8 @@ func validateURL(raw string) error {
 	}
 	return nil
 }
+
+// fetch 使用当前代理与请求预算抓取订阅源，解析后保留响应关闭错误。
 func fetch(ctx context.Context, raw string, settings Settings) (feed *gofeed.Feed, err error) {
 	if err := validateURL(raw); err != nil {
 		return nil, err
@@ -51,6 +54,8 @@ func fetch(ctx context.Context, raw string, settings Settings) (feed *gofeed.Fee
 	}
 	return parsed, nil
 }
+
+// saveEntries 按源条目的反向顺序保存去重记录，并解析相对链接和媒体地址。
 func saveEntries(tx *gorm.DB, sourceID uint, sourceURL string, items []*gofeed.Item) error {
 	// 以源内顺序的反向插入建立递增游标，使常见的倒序 RSS 按时间顺序投递。
 	for index := len(items) - 1; index >= 0; index-- {

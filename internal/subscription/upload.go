@@ -14,6 +14,8 @@ import (
 )
 
 const maxMediaBytes = 48 << 20 // 沿用原媒体下载四十八 MiB 上限。
+
+// upload 下载并校验源媒体，上传为受管引用，保留下载及关闭错误。
 func upload(ctx context.Context, item Media, settings Settings) (source message.MediaSource, mime string, err error) {
 	if err := validateURL(item.URL); err != nil {
 		return message.MediaSource{}, "", err
@@ -64,6 +66,8 @@ func upload(ctx context.Context, item Media, settings Settings) (source message.
 	}
 	return ref.Source(), mime, nil
 }
+
+// mediaSegment 按媒体类别构造图片、视频或文件片段，并附上本次说明。
 func mediaSegment(item Media, source message.MediaSource, mime, caption string) message.Segment {
 	switch item.Type {
 	case mediaImage, mediaAnimation:

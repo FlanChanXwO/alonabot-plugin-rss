@@ -15,6 +15,7 @@ import (
 const telegraphEndpoint = "https://api.telegra.ph/"
 const telegraphTokenKey = "rss.telegraph.token"
 
+// telegraphCall 调用 Telegraph 表单接口，解码业务结果并保留请求与关闭错误。
 func telegraphCall(ctx context.Context, settings Settings, method string, values url.Values, result any) (err error) {
 	client, err := settings.client()
 	if err != nil {
@@ -50,6 +51,8 @@ func telegraphCall(ctx context.Context, settings Settings, method string, values
 	}
 	return nil
 }
+
+// telegraphToken 优先读取配置或受管令牌，确需建号时创建账号并持久化令牌。
 func telegraphToken(ctx context.Context, s Settings) (string, error) {
 	if s.TelegraphToken != "" {
 		return s.TelegraphToken, nil
@@ -85,6 +88,7 @@ type telegraphNode struct {
 	Children []any             `json:"children,omitempty"`
 }
 
+// telegraphContent 将源 HTML 转为 Telegraph 支持的节点，并保留原文链接。
 func telegraphContent(body, link string) ([]byte, error) {
 	document, err := html.Parse(strings.NewReader(body))
 	if err != nil {
@@ -132,6 +136,8 @@ func telegraphContent(body, link string) ([]byte, error) {
 	}
 	return json.Marshal(nodes)
 }
+
+// publish 取得账号令牌后发布条目阅读页，返回页面地址或原始错误。
 func publish(ctx context.Context, s Settings, entry Entry) (string, error) {
 	token, err := telegraphToken(ctx, s)
 	if err != nil || token == "" {
