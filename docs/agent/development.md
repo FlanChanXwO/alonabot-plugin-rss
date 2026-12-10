@@ -32,7 +32,7 @@ env GOTOOLCHAIN=(go env GOVERSION) go -C "$sdk" install ./cmd/alonabot
 alonabot run . --data-dir ./data
 ```
 
-CLI 与插件使用同一个 SDK 和 Go 工具链，避免生成器读取不同版本的导出数据。CI 和发行均使用 `go.mod` 锁定的 SDK。
+CLI 与插件使用同一个 SDK 和 Go 工具链，避免生成器读取不同版本的导出数据。CI 和发行各自解析一次 SDK `@latest`，后续步骤复用同一版本。
 
 ## 验证
 
@@ -58,3 +58,7 @@ alonabot test .
 src 的订阅基线、不同实例／话题隔离和部分成功由集成／本地回归及审查验证；导入边界由编译和人工审查检查。当前 CI 不含额外架构扫描器。修改边界时同步架构，修改行为时同步使用说明和词典。
 
 新鲜会话应从 AGENTS.md 跳到本页和架构，再定位注册入口及负责的 handler。共享技能通过本地软链接目录读取，本地规则提供本仓实际路径与命令。链接检查只证明导航可达，冷启动代理行为需另行实际验证。
+
+## SDK 与质量门禁
+
+CI 与发布先执行 `go get github.com/AlonaBot/AlonaBot@latest`，后续使用同一 SDK 和对应 CLI。代码检查包括格式、注释检查、vet、lint、竞态测试、五平台构建及组件声明与离线加载。既有 Dependabot 继续维护依赖更新。

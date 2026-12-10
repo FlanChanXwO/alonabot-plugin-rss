@@ -1,6 +1,6 @@
 # RSS 插件开发约定
 
-公开入口是 `plugin.go`；命令、按钮、文件接收和任务在 `internal/rss/register.go` 直接注册具名函数。命令逐文件放在 `internal/rss/handler/`，按钮在 `internal/rss/button/`，任务在 `internal/rss/task/`；业务归 `internal/subscription/`。仓库为个人私库，修改在独立 worktree，commit、push、发行和部署须有明确授权。
+公开入口是 `plugin.go`；命令、按钮、文件接收和任务在 `internal/handler/routes.go` 直接注册具名函数。命令逐文件放在 `internal/handler/`，按钮在 `internal/button/`，任务在 `internal/task/`；业务归 `internal/subscription/`。仓库为个人私库，修改在独立 worktree，commit、push、发行和部署须有明确授权。
 
 ## 按任务读取
 
