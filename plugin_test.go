@@ -37,11 +37,19 @@ func TestRSSCommands(t *testing.T) {
 	h := plugintest.New(t).Plugin(p).Config(p, `{"refresh_minutes":1}`).WithClock(clock).Start()
 	user := plugintest.User{ID: "reader"}
 	chat := plugintest.Private(user.ID)
+	// 未填写尾参时由业务返回用法，而不是被 SDK 拦截；目标频道仍参与鉴权。
+	h.Text(chat, user, "/sub").RequireReply(t, "Usage: /sub <RSS URL> [-100… channel ID]")
+	h.Text(chat, user, "/list @first @second").RequireReply(t, "Operation failed: only one explicit channel is allowed")
+	h.Text(plugintest.Group("group"), user, "/list").RequireReply(t, "Operation failed: chat administrator permission required")
 	h.Text(chat, user, "/ping").RequireReply(t, "pong")
 	h.Text(chat, user, "/sub "+server.URL).RequireReply(t, "Subscribed [1] Test feed")
 	h.Text(chat, user, "/sub "+server.URL).RequireReply(t, "Already subscribed [1] Test feed")
 	h.Text(plugintest.Private("other"), plugintest.User{ID: "other"}, "/list").RequireReply(t, "No subscriptions in this conversation.")
-	h.Text(chat, user, "/setfeedtag 1 news").RequireReply(t, "Subscription settings updated.")
+	h.Text(chat, user, "/setfeedtag 1 news  updates").RequireReply(t, "Subscription settings updated.")
+	rows := h.Text(chat, user, "/list")
+	if len(rows.Sends) != 1 || !strings.Contains(rows.Sends[0].Text(), "#news #updates") {
+		t.Fatalf("multiword raw tail lost: %+v", rows)
+	}
 	settings := h.Text(chat, user, "/set 1")
 	if len(settings.Sends) != 1 {
 		t.Fatalf("settings sends: %+v", settings)

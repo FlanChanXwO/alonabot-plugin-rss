@@ -31,6 +31,7 @@ type deliveryStep struct {
 
 var retryAfterPattern = regexp.MustCompile(`retry_after=(\d+) seconds`)
 
+// stepsFor 按源顺序分组可合并媒体，并在末尾追加正文步骤。
 func stepsFor(media []Media) []deliveryStep {
 	steps := make([]deliveryStep, 0)
 	for index := 0; index < len(media); {
@@ -45,6 +46,8 @@ func stepsFor(media []Media) []deliveryStep {
 	}
 	return append(steps, deliveryStep{Text: true})
 }
+
+// encodeSteps 将投递步骤编码为持久化 JSON。
 func encodeSteps(steps []deliveryStep) (string, error) {
 	encoded, err := json.Marshal(steps)
 	return string(encoded), err
@@ -151,6 +154,7 @@ func Deliver(ctx context.Context, settings Settings, now time.Time) error {
 	return nil
 }
 
+// deliverStep 执行当前投递步骤，保存回执与进度，并返回发送及存储错误。
 func deliverStep(ctx context.Context, db *gorm.DB, settings Settings, now time.Time, sub Subscription, destination Destination, delivery Delivery) error {
 	var entry Entry
 	if err := db.First(&entry, delivery.EntryID).Error; err != nil {
@@ -299,6 +303,8 @@ func deliverStep(ctx context.Context, db *gorm.DB, settings Settings, now time.T
 	})
 	return errors.Join(err, sendErr)
 }
+
+// failMedia 记录媒体准备失败，将相册拆为单项或跳过失败单项后保存进度。
 func failMedia(db *gorm.DB, delivery Delivery, steps []deliveryStep, step deliveryStep, cause error) error {
 	delivery.LastError = cause.Error()
 	if len(step.Media) > 1 {
@@ -317,6 +323,8 @@ func failMedia(db *gorm.DB, delivery Delivery, steps []deliveryStep, step delive
 	}
 	return errors.Join(fmt.Errorf("prepare RSS media: %w", cause), saveDelivery(db, &delivery))
 }
+
+// finishDelivery 在事务中推进订阅游标和下次投递时间，并删除已完成进度。
 func finishDelivery(db *gorm.DB, id, entryID uint, now time.Time) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		var sub Subscription
@@ -333,6 +341,8 @@ func finishDelivery(db *gorm.DB, id, entryID uint, now time.Time) error {
 		return tx.Delete(&Delivery{}, id).Error
 	})
 }
+
+// retryDelay 读取平台错误中的 retry_after 秒数，加一秒后返回重试间隔。
 func retryDelay(err error) (time.Duration, bool) {
 	match := retryAfterPattern.FindStringSubmatch(err.Error())
 	if len(match) != 2 {
@@ -372,6 +382,7 @@ func prepareReadingPage(ctx context.Context, db *gorm.DB, s Settings, sub Subscr
 	return db.Save(entry).Error
 }
 
+// rejectedBeforeSend 判断错误是否明确表示平台发送前已拒绝该请求。
 func rejectedBeforeSend(err error) bool {
 	var failure *errcode.Error
 	if !errors.As(err, &failure) {

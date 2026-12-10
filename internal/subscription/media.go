@@ -24,6 +24,7 @@ type Media struct {
 	Type string
 }
 
+// mediaType 根据 MIME、扩展名和 GIF 参数判定媒体类别，未知时保留调用方类别。
 func mediaType(raw, mime, fallback string) string {
 	parsed, err := url.Parse(raw)
 	if err != nil {
@@ -44,6 +45,8 @@ func mediaType(raw, mime, fallback string) string {
 		return fallback
 	}
 }
+
+// attribute 读取节点中首个同名属性，缺少时返回空串。
 func attribute(node *html.Node, name string) string {
 	for _, a := range node.Attr {
 		if a.Key == name {
@@ -52,6 +55,8 @@ func attribute(node *html.Node, name string) string {
 	}
 	return ""
 }
+
+// mediaURL 依次读取原始媒体地址属性，再选取 srcset 的末项地址。
 func mediaURL(node *html.Node) string {
 	for _, key := range []string{"src", "data-src", "data-original"} {
 		if value := attribute(node, key); value != "" {

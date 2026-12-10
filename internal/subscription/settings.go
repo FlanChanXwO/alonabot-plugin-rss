@@ -53,6 +53,8 @@ func (s Settings) Validate() error {
 }
 
 const requestTimeout = 45 * time.Second // 沿用原媒体下载时间预算。
+
+// client 按当前代理配置和既有请求预算创建独立 HTTP 传输。
 func (s Settings) client() (*http.Client, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	if s.ProxyURL != "" {

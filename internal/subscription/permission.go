@@ -104,6 +104,7 @@ func AuthorizeTarget(c Invocation, target Target) (Target, error) {
 	return target, nil
 }
 
+// allowedUser 校验当前用户是否在配置的管理名单中，空名单沿用公开访问。
 func allowedUser(c Invocation) error {
 	_, user, err := message.ParseUID(c.User())
 	if err != nil {
