@@ -2,7 +2,7 @@
 id: alonabot-plugin-rss
 name: RSS
 description: RSS subscriptions and media delivery / RSS 订阅与媒体推送
-version: 0.1.1
+version: 0.1.2
 author: FlanChanXwO
 source: github.com/FlanChanXwO/alonabot-plugin-rss
 role: plugin
