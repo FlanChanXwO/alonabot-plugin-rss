@@ -32,7 +32,7 @@ env GOTOOLCHAIN=(go env GOVERSION) go -C "$sdk" install ./cmd/alonabot
 alonabot run . --data-dir ./data
 ```
 
-CLI 与插件使用同一个 SDK 和 Go 工具链，避免生成器读取不同版本的导出数据。CI 和发行各自解析一次 SDK `@latest`，后续步骤复用同一版本。
+CLI 与插件使用同一个 SDK 和 Go 工具链，避免生成器读取不同版本的导出数据。CI 和发行使用 `go.mod` 中的版本。
 
 ## 验证
 
@@ -61,4 +61,4 @@ src 的订阅基线、不同实例／话题隔离和部分成功由集成／本�
 
 ## SDK 与质量门禁
 
-CI 与发布先执行 `go get github.com/AlonaBot/AlonaBot@latest`，后续使用同一 SDK 和对应 CLI。代码检查包括格式、注释检查、vet、lint、竞态测试、五平台构建及组件声明与离线加载。既有 Dependabot 继续维护依赖更新。
+CI 与发布使用 `go.mod` 锁定的 SDK 和配套 CLI，避免自动降级到不兼容的组件协议。代码检查包括格式、注释检查、vet、lint、竞态测试、五平台构建及组件声明与离线加载。既有 Dependabot 继续维护依赖更新。

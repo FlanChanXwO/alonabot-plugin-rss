@@ -4,7 +4,7 @@
   <a href="https://github.com/FlanChanXwO/alonabot-plugin-rss/actions/workflows/ci.yml"><img src="https://github.com/FlanChanXwO/alonabot-plugin-rss/actions/workflows/ci.yml/badge.svg?branch=main" alt="Quality gate"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.27.3-00ADD8?style=flat-square&amp;logo=go&amp;logoColor=white" alt="Go 1.27.3"></a>
-  <a href="#安装"><img src="https://img.shields.io/badge/AlonaBot-v0.6.0-22B8CF?style=flat-square" alt="AlonaBot Core v0.6.0"></a>
+  <a href="#安装"><img src="https://img.shields.io/badge/AlonaBot%20Protocol-3.0-22B8CF?style=flat-square" alt="AlonaBot component protocol 3.0"></a>
   <a href="https://hits.sh/github.com/FlanChanXwO/alonabot-plugin-rss/"><img src="https://hits.sh/github.com/FlanChanXwO/alonabot-plugin-rss.svg?style=flat-square&amp;label=Views&amp;color=22B8CF" alt="Views"></a>
 </p>
 
@@ -13,6 +13,8 @@
 在会话或话题中订阅 RSS 和 Atom 源。首次抓取只记录已有条目，不补发历史；之后的新条目会连同正文和支持的媒体推送到订阅目标。
 
 ## 安装
+
+从源码构建的插件仅支持**组件协议 3.0**。请用 `go.mod` 锁定的 SDK 构建 CLI，并成套升级 Core 和全部组件，不能混用协议 2 的包。
 
 按 Core 所在系统和架构[构建安装包](docs/agent/releasing.md)，然后运行 `alonabot install <安装包路径> --yes`。从 Core v0.5.0 开发版升级前，先看[迁移步骤](docs/agent/usage.md#从-core-v050-开发版升级)。
 
