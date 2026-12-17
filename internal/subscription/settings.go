@@ -24,7 +24,7 @@ type Settings struct {
 }
 
 // Configure 读取框架准备后的配置。
-func Configure(v config.Values) Settings {
+func Configure(v config.Config) Settings {
 	return Settings{RefreshMinutes: int(v.Int("refresh_minutes")), PreviewCharacters: int(v.Int("preview_characters")), Template: v.String("message_template"), Format: v.String("message_format"), UserAgent: v.String("user_agent"), ProxyURL: v.String("proxy_url"), TelegraphToken: v.String("telegraph_token"), TelegraphAccount: v.String("telegraph_account"), AuthorName: v.String("telegraph_author_name"), AuthorURL: v.String("telegraph_author_url")}
 }
 

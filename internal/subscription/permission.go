@@ -23,7 +23,7 @@ type Invocation interface {
 	User() string
 	IsPrivate() bool
 	Has(permission.Permission) bool
-	Config() config.Values
+	Config() config.Config
 	CallAction(string, string, uint32, any) (json.RawMessage, error)
 }
 
