@@ -2,21 +2,42 @@ package subscription
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
 
+	"github.com/AlonaBot/AlonaBot/sdk/action"
+	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/config"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/AlonaBot/sdk/permission"
 )
 
 const telegramChatAdmin = "telegram.chat_admin" // Telegram Adapter 的公开权限名。
+const telegram = adapter.Namespace("telegram")
+
+type telegramChat struct {
+	ID   int64  `json:"id"`
+	Type string `json:"type"`
+}
+
+type memberQuery struct {
+	UserID string `json:"user_id"`
+}
+
+type telegramMember struct {
+	Status string `json:"status"`
+}
+
+var (
+	getChat       = action.Chat[struct{}, telegramChat](telegram).Name("get_chat")
+	getChatMember = action.Chat[memberQuery, telegramMember](telegram).Name("get_chat_member")
+)
 
 // Invocation 提供命令、事件和延续共有的权限与目标入口。
 type Invocation interface {
 	context.Context
+	action.Caller
 	Session() string
 	Instance() string
 	Event() *message.Event
@@ -24,7 +45,6 @@ type Invocation interface {
 	IsPrivate() bool
 	Has(permission.Permission) bool
 	Config() config.Config
-	CallAction(string, string, uint32, any) (json.RawMessage, error)
 }
 
 // ResolveTarget 校验当前会话或显式 Telegram 频道的管理权限。
@@ -42,16 +62,10 @@ func ResolveTarget(c Invocation, channel string) (Target, error) {
 	if c.Event().AdapterID != "telegram" {
 		return Target{}, fmt.Errorf("explicit channel targets require Telegram")
 	}
-	raw, err := c.CallAction(message.SID(c.Instance(), message.ChatChannel, channel, ""), "telegram.get_chat", 1, struct{}{})
+	sid := message.SID(c.Instance(), message.ChatChannel, channel, "")
+	chat, err := getChat.Call(telegram.Client(c).To(sid), struct{}{})
 	if err != nil {
 		return Target{}, fmt.Errorf("resolve channel: %w", err)
-	}
-	var chat struct {
-		ID   int64  `json:"id"`
-		Type string `json:"type"`
-	}
-	if err = json.Unmarshal(raw, &chat); err != nil {
-		return Target{}, fmt.Errorf("decode channel: %w", err)
 	}
 	var chatType message.ChatType
 	switch chat.Type {
@@ -88,15 +102,9 @@ func AuthorizeTarget(c Invocation, target Target) (Target, error) {
 	if err != nil {
 		return Target{}, err
 	}
-	raw, err := c.CallAction(target.Session, "telegram.get_chat_member", 1, map[string]string{"user_id": user})
+	member, err := getChatMember.Call(telegram.Client(c).To(target.Session), memberQuery{UserID: user})
 	if err != nil {
 		return Target{}, fmt.Errorf("check channel administrator: %w", err)
-	}
-	var member struct {
-		Status string `json:"status"`
-	}
-	if err = json.Unmarshal(raw, &member); err != nil {
-		return Target{}, fmt.Errorf("decode chat member: %w", err)
 	}
 	if member.Status != "creator" && member.Status != "administrator" {
 		return Target{}, fmt.Errorf("channel administrator permission required")
