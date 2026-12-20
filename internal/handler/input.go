@@ -14,7 +14,7 @@ import (
 // replyContext 提供命令和 OPML 文件处理共用的目标鉴权、翻译与回复能力。
 type replyContext interface {
 	subscription.Invocation
-	Config() config.Values
+	Config() config.Config
 	T(string, ...any) string
 	Reply(string, ...message.Segment) error
 }
