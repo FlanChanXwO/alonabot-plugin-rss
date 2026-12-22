@@ -188,6 +188,7 @@ func deliverStep(ctx context.Context, db *gorm.DB, settings Settings, now time.T
 	if step.Text && delivery.CaptionSent {
 		return finishDelivery(db, sub.ID, entry.ID, now)
 	}
+	plain := caption
 	if len(utf16.Encode([]rune(caption))) > maxCaptionUnits || delivery.CaptionSent {
 		caption = ""
 	}
@@ -217,6 +218,16 @@ func deliverStep(ctx context.Context, db *gorm.DB, settings Settings, now time.T
 		return err
 	}
 	result, sendErr := send.Send(ctx, sub.Session, chain, send.Options{KeepSegmentIndexes: true})
+	if (result == nil || result.Status == message.SendRejected) && errcode.Of(sendErr) == errcode.Unsupported && (step.Text || caption != "") {
+		// OneBot 11 等平台不接受富文本和媒体说明，改发纯文本；媒体去掉说明后，正文由末尾步骤发送。
+		if step.Text {
+			chain = message.Chain{message.Text(plain)}
+		} else {
+			chain = withoutCaptions(chain)
+			caption = ""
+		}
+		result, sendErr = send.Send(ctx, sub.Session, chain, send.Options{KeepSegmentIndexes: true})
+	}
 	if result == nil && rejectedBeforeSend(sendErr) {
 		result = &message.SendResult{Status: message.SendRejected}
 	}

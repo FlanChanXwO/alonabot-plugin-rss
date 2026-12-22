@@ -15,6 +15,7 @@
     "select_feed": "Choose a subscription to configure.",
     "select_remove": "Choose a subscription to remove.",
     "confirm_clear": "Unsubscribe from all feeds in this conversation or topic?",
+    "buttons_unsupported": "This platform does not support buttons. Use these commands instead:\n/list — Show subscription IDs\n/unsub <ID> — Unsubscribe\n/setinterval <minutes> <ID...> — Set the refresh interval\n/setfeedtag <ID> [tags...] — Set or clear tags\n/pauseall, /activeall — Pause or resume all subscriptions",
     "confirm": "Confirm",
     "cancel": "Cancel",
     "cancelled": "Cancelled.",

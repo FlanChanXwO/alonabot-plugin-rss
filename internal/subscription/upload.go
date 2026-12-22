@@ -85,3 +85,23 @@ func mediaSegment(item Media, source message.MediaSource, mime, caption string) 
 		return message.FileSegment{Source: source, Filename: filename, MIME: mime, Caption: caption}
 	}
 }
+
+// withoutCaptions 返回去掉媒体说明的消息副本。
+func withoutCaptions(chain message.Chain) message.Chain {
+	result := make(message.Chain, len(chain))
+	for index, segment := range chain {
+		switch item := segment.(type) {
+		case message.ImageSegment:
+			item.Caption = ""
+			segment = item
+		case message.VideoSegment:
+			item.Caption = ""
+			segment = item
+		case message.FileSegment:
+			item.Caption = ""
+			segment = item
+		}
+		result[index] = segment
+	}
+	return result
+}
