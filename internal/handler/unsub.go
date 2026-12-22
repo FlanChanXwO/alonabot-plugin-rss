@@ -26,7 +26,7 @@ func Unsubscribe(c *sdk.CommandContext, in commandInput) error {
 		if len(rows) == 0 {
 			return c.Reply(c.T("empty"))
 		}
-		return c.Reply(c.T("select_remove"), button.Selection(target, rows, true))
+		return buttons(c, c.Reply(c.T("select_remove"), button.Selection(target, rows, true)))
 	}
 	if len(args) != 1 {
 		return c.Reply(c.T("usage_unsub"))

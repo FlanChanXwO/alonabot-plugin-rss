@@ -17,5 +17,5 @@ func UnsubscribeAll(c *sdk.CommandContext, in commandInput) error {
 	if err != nil {
 		return failed(c, err)
 	}
-	return c.Reply(c.T("confirm_clear"), button.ClearButton(c.T("confirm"), c.T("cancel"), target))
+	return buttons(c, c.Reply(c.T("confirm_clear"), button.ClearButton(c.T("confirm"), c.T("cancel"), target)))
 }

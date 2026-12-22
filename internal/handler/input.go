@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/AlonaBot/AlonaBot/sdk/config"
+	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
 )
@@ -41,6 +42,14 @@ func input(c replyContext, tail string) (subscription.Target, []string, error) {
 
 // failed 将 err 转为本地化的错误回复；返回回复的发送结果，而不是重复上报业务错误。
 func failed(c replyContext, err error) error { return c.Reply(c.T("error", "error", err.Error())) }
+
+// buttons 将 err 中的平台不支持按钮转为可用命令的文字提示，其他结果原样返回。
+func buttons(c replyContext, err error) error {
+	if errcode.Of(err) == errcode.Unsupported {
+		return c.Reply(c.T("buttons_unsupported"))
+	}
+	return err
+}
 
 // subscriptionID 将十进制文本转换为订阅编号；空值、零、负数或超出 uint64 范围均返回错误。
 func subscriptionID(raw string) (uint, error) {
