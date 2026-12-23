@@ -59,19 +59,3 @@ func subscriptionID(raw string) (uint, error) {
 	}
 	return uint(id), nil
 }
-
-// listText 按 rows 的顺序格式化订阅；空列表使用 c 当前语言的提示。
-func listText(c replyContext, rows []subscription.Listing) string {
-	if len(rows) == 0 {
-		return c.T("empty")
-	}
-	var text strings.Builder
-	for _, row := range rows {
-		state := c.T("active")
-		if row.Paused {
-			state = c.T("paused")
-		}
-		fmt.Fprintf(&text, "[%d] %s\n%s\n%s · %d min %s\n\n", row.ID, row.Source.Title, row.Source.URL, state, row.IntervalMinutes, row.Tags)
-	}
-	return strings.TrimSpace(text.String())
-}

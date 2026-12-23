@@ -12,6 +12,7 @@ import (
 // Settings 保存当前调用的配置快照。
 type Settings struct {
 	RefreshMinutes    int
+	MaxMediaMB        int
 	PreviewCharacters int
 	Template          string
 	Format            string
@@ -25,13 +26,23 @@ type Settings struct {
 
 // Configure 读取框架准备后的配置。
 func Configure(v config.Config) Settings {
-	return Settings{RefreshMinutes: int(v.Int("refresh_minutes")), PreviewCharacters: int(v.Int("preview_characters")), Template: v.String("message_template"), Format: v.String("message_format"), UserAgent: v.String("user_agent"), ProxyURL: v.String("proxy_url"), TelegraphToken: v.String("telegraph_token"), TelegraphAccount: v.String("telegraph_account"), AuthorName: v.String("telegraph_author_name"), AuthorURL: v.String("telegraph_author_url")}
+	return Settings{
+		RefreshMinutes: int(v.Int("refresh_minutes")), MaxMediaMB: int(v.Int("max_media_mb")),
+		PreviewCharacters: int(v.Int("preview_characters")),
+		Template:          v.String("message_template"), Format: v.String("message_format"),
+		UserAgent: v.String("user_agent"), ProxyURL: v.String("proxy_url"),
+		TelegraphToken: v.String("telegraph_token"), TelegraphAccount: v.String("telegraph_account"),
+		AuthorName: v.String("telegraph_author_name"), AuthorURL: v.String("telegraph_author_url"),
+	}
 }
 
 // Validate 检查抓取和渲染配置。
 func (s Settings) Validate() error {
 	if s.RefreshMinutes < 1 || int64(s.RefreshMinutes) > math.MaxInt64/int64(time.Minute) {
 		return fmt.Errorf("refresh_minutes must fit a positive duration in minutes")
+	}
+	if s.MaxMediaMB < 1 || s.MaxMediaMB > 100 {
+		return fmt.Errorf("max_media_mb must be between 1 and 100")
 	}
 	if s.PreviewCharacters < 0 {
 		return fmt.Errorf("preview_characters must be nonnegative")
@@ -52,7 +63,10 @@ func (s Settings) Validate() error {
 	return err
 }
 
-const requestTimeout = 45 * time.Second // 沿用原媒体下载时间预算。
+const (
+	requestTimeout  = 45 * time.Second
+	downloadTimeout = 5 * time.Minute // 下载完整媒体；投递任务逐条执行，不能无限等待慢源。
+)
 
 // client 按当前代理配置和既有请求预算创建独立 HTTP 传输。
 func (s Settings) client() (*http.Client, error) {

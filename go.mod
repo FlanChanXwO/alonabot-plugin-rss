@@ -3,13 +3,14 @@ module github.com/FlanChanXwO/alonabot-plugin-rss
 go 1.27.3
 
 require (
-	github.com/AlonaBot/AlonaBot v0.6.2-0.20261219142233-8c98efbf2c25
+	github.com/AlonaBot/AlonaBot v0.6.2-0.20261223142333-161856feed97
 	github.com/mmcdole/gofeed v1.6.0
 	golang.org/x/net v0.63.0
 	gorm.io/gorm v1.31.2
 )
 
 require (
+	github.com/Masterminds/semver/v3 v3.5.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/google/uuid v1.6.0 // indirect

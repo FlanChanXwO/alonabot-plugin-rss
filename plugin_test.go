@@ -3,6 +3,8 @@ package plugin
 import (
 	"encoding/base64"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,6 +13,8 @@ import (
 	"time"
 
 	"github.com/AlonaBot/AlonaBot/plugintest"
+	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
 // TestRSSCommands 通过公开 New、真实 Core、受管 SQLite 和测试 Adapter 验证订阅到 GIF 投递。
@@ -19,6 +23,13 @@ func TestRSSCommands(t *testing.T) {
 	var server *httptest.Server
 	gif, _ := base64.StdEncoding.DecodeString("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/photo" {
+			w.Header().Set("Content-Type", "image/jpeg")
+			if err := jpeg.Encode(w, image.NewGray(image.Rect(0, 0, 1, 1)), nil); err != nil {
+				t.Error(err)
+			}
+			return
+		}
 		if r.URL.Path == "/animation" {
 			w.Header().Set("Content-Type", "image/gif")
 			_, _ = w.Write(gif)
@@ -27,7 +38,7 @@ func TestRSSCommands(t *testing.T) {
 		w.Header().Set("Content-Type", "application/rss+xml")
 		extra := ""
 		if updated.Load() {
-			extra = fmt.Sprintf("<item><guid>new</guid><title>New article</title><link>https://example.com/new</link><description><![CDATA[<p>Article preview</p><img src=\"%s/animation\">]]></description></item>", server.URL)
+			extra = fmt.Sprintf("<item><guid>new</guid><title>New article</title><link>https://example.com/new</link><description><![CDATA[<p>New article</p><p>Article preview</p><img src=\"%[1]s/animation?url=art.gif\"><img src=\"%[1]s/photo?url=a.jpg\"><img src=\"%[1]s/photo?url=b.jpg\">]]></description></item>", server.URL)
 		}
 		_, _ = fmt.Fprintf(w, "<rss version=\"2.0\"><channel><title>Test feed</title><link>https://example.com</link><description>RSS integration</description>%s<item><guid>baseline</guid><title>Old article</title><link>https://example.com/old</link></item></channel></rss>", extra)
 	}))
@@ -80,15 +91,29 @@ func TestRSSCommands(t *testing.T) {
 	if len(sends) != 1 {
 		t.Fatalf("delivery sends: %+v", sends)
 	}
-	if !strings.Contains(fmt.Sprint(sends[0].Chain), "New article") {
-		t.Fatalf("missing article caption: %+v", sends[0])
+	imagePart, ok := sends[0].Chain[0].(message.ImageSegment)
+	if !ok || imagePart.Caption != "Test feed\nNew article\nArticle preview\n#news #updates\nhttps://example.com/new" || len(sends[0].Chain) != 2 {
+		t.Fatalf("GIF caption: %+v", sends[0].Chain)
 	}
-	if len(sends[0].Media) != 1 || string(sends[0].Media[0].Data) != string(gif) {
+	keys := sends[0].Chain[1].(message.ButtonsSegment).Rows[0]
+	if len(keys) != 1 {
+		t.Fatalf("delivery buttons: %+v", keys)
+	}
+	panel := h.Click(user, sends[0], "rss.delivery_settings")
+	if len(panel.Sends) != 1 || panel.Sends[0].Op != "send" || !strings.Contains(panel.Sends[0].Text(), "Test feed") {
+		t.Fatalf("delivery settings: %+v", panel)
+	}
+	if len(sends[0].Media) != 1 || sends[0].Media[0].MIME != "image/gif" || string(sends[0].Media[0].Data) != string(gif) {
 		t.Fatalf("GIF upload: %+v", sends[0].Media)
 	}
 	h.Trigger(p, "rss.deliver")
 	if repeated := h.TakeBackgroundSends(); len(repeated) != 0 {
 		t.Fatalf("duplicate delivery: %+v", repeated)
+	}
+	clock.Advance(4 * time.Second)
+	album, err := h.WaitBackgroundSends(t.Context(), 1)
+	if err != nil || len(album) != 1 || len(album[0].Media) != 2 || album[0].Media[0].MIME != "image/jpeg" || album[0].Media[1].MIME != "image/jpeg" {
+		t.Fatalf("JPEG album: %+v, %v", album, err)
 	}
 	exported := h.Text(chat, user, "/export")
 	if len(exported.Sends) != 1 || len(exported.Sends[0].Media) != 1 || !strings.Contains(string(exported.Sends[0].Media[0].Data), server.URL) {
@@ -96,6 +121,43 @@ func TestRSSCommands(t *testing.T) {
 	}
 	h.Text(chat, user, "/unsub 1").RequireReply(t, "Subscription removed.")
 	h.Text(chat, user, "/list").RequireReply(t, "No subscriptions in this conversation.")
+}
+
+// TestTelegramDelivery 验证 Telegram 适配器声明 HTML 格式后，媒体说明使用折叠引用并附原文按钮。
+func TestTelegramDelivery(t *testing.T) {
+	var updated atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		extra := ""
+		if updated.Load() {
+			extra = `<item><guid>new</guid><title>A &amp; B</title><link>https://example.com/new?a=1&amp;b=2</link><description><![CDATA[1 &lt; 2<img src="https://example.com/a.jpg">]]></description></item>`
+		}
+		_, _ = fmt.Fprintf(w, `<rss version="2.0"><channel><title>Feed</title>%s<item><guid>old</guid><title>Old</title></item></channel></rss>`, extra)
+	}))
+	defer server.Close()
+	type payload struct {
+		Text string `json:"text"`
+	}
+	html := message.Define[payload](adapter.Namespace("telegram")).Name("html")
+	p := New()
+	h := plugintest.New(t).Adapter("telegram", html.Directions(false, true)).Plugin(p).
+		Config(p, `{"refresh_minutes":1}`).WithClock(plugintest.NewClock(time.Now().Add(time.Hour))).Start()
+	user := plugintest.User{ID: "1"}
+	h.Text(plugintest.Private(user.ID), user, "/sub "+server.URL).RequireReply(t, "Subscribed [1] Feed")
+	updated.Store(true)
+	h.Trigger(p, "rss.refresh")
+	h.Trigger(p, "rss.deliver")
+	sends := h.TakeBackgroundSends()
+	if len(sends) != 1 || len(sends[0].Chain) != 3 {
+		t.Fatalf("delivery: %+v", sends)
+	}
+	body, err := html.Decode(sends[0].Chain[1])
+	want := "<b>Feed</b>\n<a href=\"https://example.com/new?a=1&amp;b=2\">A &amp; B</a>\n<blockquote expandable>1 &lt; 2</blockquote>"
+	if err != nil || body.Text != want {
+		t.Fatalf("caption: %q, %v", body.Text, err)
+	}
+	if keys := sends[0].Chain[2].(message.ButtonsSegment).Rows[0]; len(keys) != 2 || keys[0].URL != "https://example.com/new?a=1&b=2" {
+		t.Fatalf("buttons: %+v", keys)
+	}
 }
 
 // TestSubscribeTimeoutReply 验证慢源未响应时，命令仍有时间发送失败提示。
