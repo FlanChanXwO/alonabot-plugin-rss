@@ -30,7 +30,7 @@ OneBot 11 等平台不支持按钮，/set、/unsuball 和省略参数的 /unsub 
 
 1. 升级 Core 前，为每个订阅目标执行 `/export`，保存各自的 `subscriptions.opml`。旧版无法导出的目标（例如频道查询失败的 Telegram 频道）请保留旧库，按下方步骤离线导出。逐目标确认 OPML 文件已生成且包含预期源，再清理 RSS 数据。
 2. 升级 Core 后，在安装、启用或从源码启动新版 RSS 前清理旧数据。
-   - **通过归档安装。** 执行 `alonabot uninstall alonabot-plugin-rss --purge-data` 核对清理范围，再加 `--yes` 确认。执行 `alonabot install <新归档> --yes` 重装。若插件处于停用状态，执行 `alonabot enable alonabot-plugin-rss`。这些命令使用同一个 Core 数据目录。
+   - **通过归档安装。** 执行 `alonabot plugin uninstall alonabot-plugin-rss --purge-data` 核对清理范围，再加 `--yes` 确认。执行 `alonabot plugin install <新归档> --yes` 重装。若插件处于停用状态，执行 `alonabot plugin enable alonabot-plugin-rss`。这些命令使用同一个 Core 数据目录。
    - **从源码运行。** 先停止 Core，再将数据目录下的 `plugins/alonabot-plugin-rss/dev.sqlite` 及存在的 `-wal`、`-shm` 文件移出。保留 `config.json`，用升级后的源码重新启动。
 3. 在对应的会话或话题上传 `.opml` 文件。导入 Telegram 频道时，在文件说明中附上频道数字 ID。`/import` 会显示上传指引。导入后用 `/list` 确认新订阅。
 

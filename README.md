@@ -16,7 +16,7 @@ Subscribe a conversation or topic to RSS and Atom feeds. The first fetch records
 
 Source builds require **component protocol 3.0**. Build the CLI from the SDK pinned in `go.mod`. Upgrade Core and all components together; protocol 2 packages cannot run on this Core.
 
-[Build an archive (Chinese)](docs/agent/releasing.md) for the operating system and architecture running Core, then install it with `alonabot install <archive> --yes`. If upgrading from the v0.5.0 development Core, read the [migration steps (Chinese)](docs/agent/usage.md#从-core-v050-开发版升级) first.
+[Build an archive (Chinese)](docs/agent/releasing.md) for the operating system and architecture running Core, then install it with `alonabot plugin install <archive> --yes`. If upgrading from the v0.5.0 development Core, read the [migration steps (Chinese)](docs/agent/usage.md#从-core-v050-开发版升级) first.
 
 ## Usage
 
