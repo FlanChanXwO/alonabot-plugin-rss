@@ -203,82 +203,118 @@ const (
 	noCaption
 )
 
-// deliveryFormat 仅跳过已知不支持的组合，能力未知时由实际发送决定。
-func deliveryFormat(ctx *sdk.TaskContext, sid string, step deliveryStep, first message.Segment) bodyFormat {
-	level := withButtons
+// telegramHTML 对应 Telegram Adapter 公开的 telegram.html 格式，能承载折叠引用和富文本媒体说明。
+var telegramHTML = message.Define[htmlPayload](telegram).Name("html")
+
+type htmlPayload struct {
+	Text string `json:"text"`
+}
+
+// deliveryFormat 仅跳过已知不支持的组合，能力未知时由实际发送决定；html 表示目标可接收 Telegram HTML。
+func deliveryFormat(ctx *sdk.TaskContext, sid string, step deliveryStep, media message.Chain) (level bodyFormat, html bool) {
+	level = withButtons
 	if len(step.Media) > 1 {
 		level = linkedBody
 	}
 	client, err := ctx.AdapterFor(sid)
 	if err != nil {
 		slog.Warn("RSS adapter selection failed", "error", err)
-		return level
+		return level, false
 	}
 	catalog, err := client.Discover()
 	if err != nil {
 		slog.Warn("RSS adapter discovery failed", "error", err)
-		return level
+		return level, false
 	}
 	switch catalog.AdapterID {
 	case "onebot11":
-		if _, file := first.(message.FileSegment); file {
-			return noCaption
+		if len(media) > 0 {
+			if _, file := media[0].(message.FileSegment); file {
+				return noCaption, false
+			}
 		}
-		return plainBody
+		return plainBody, false
 	case "qq":
 		if !step.Text {
-			return plainBody
+			return plainBody, false
 		}
 	}
-	key := message.StandardButtons.Key()
+	key := telegramHTML.Key()
+	format, ok := catalog.Message(key.Name, key.Version)
+	html = ok && format.Outbound && format.Status != message.SupportUnsupported
+	key = message.StandardButtons.Key()
 	if buttons, ok := catalog.Message(key.Name, key.Version); ok && buttons.Status == message.SupportUnsupported {
-		return linkedBody
+		level = linkedBody
 	}
-	return level
+	return level, html
 }
 
-// deliveryBody 按实际发送的可见文本计算说明长度，独立正文始终使用完整预览。
-func deliveryBody(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscription, settings Settings, step deliveryStep, level bodyFormat) (message.TextSegment, message.Segment, error) {
+// deliveryBody 按实际发送的可见文本计算说明长度，独立正文始终使用完整预览；没有正文时返回 nil。
+func deliveryBody(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscription, settings Settings, step deliveryStep, level bodyFormat, html bool) (message.Segment, message.Segment, error) {
 	if level == noCaption {
-		return message.TextSegment{}, nil, nil
+		return nil, nil, nil
 	}
 	for {
-		rich, plain, err := render(ctx, entry, source, sub, settings)
+		body, err := render(ctx, entry, source, sub, settings)
 		if err != nil {
-			return message.TextSegment{}, nil, err
+			return nil, nil, err
 		}
 		if slices.ContainsFunc(step.Media, func(item Media) bool { return item.Cover }) {
-			rich.Text += "\n" + ctx.T("video_cover")
-			plain += "\n" + ctx.T("video_cover")
+			note := "\n" + ctx.T("video_cover")
+			body.Text.Text += note
+			body.HTML += note
+			body.Plain += note
 		}
-		var keys message.Segment
+		native := html && level < plainBody && settings.Format == "html"
 		var row []message.Button
-		if !step.Text || level == plainBody {
-			rich = message.Text(plain)
+		if !native && (!step.Text || level == plainBody) {
+			body.Text = message.Text(body.Plain)
 		} else if entry.Link != "" {
 			label := ctx.T("original")
 			if level == withButtons && strings.HasPrefix(entry.Link, "https://") {
 				row = append(row, message.URLButton(label, entry.Link))
 			} else {
-				rich.Entities = append(rich.Entities, message.TextEntity{
+				body.Text.Entities = append(body.Text.Entities, message.TextEntity{
 					Type: message.EntityTextLink, URL: entry.Link,
-					OffsetUTF16: uint32(len(utf16.Encode([]rune(rich.Text))) + 1),
+					OffsetUTF16: uint32(len(utf16.Encode([]rune(body.Text.Text))) + 1),
 					LengthUTF16: uint32(len(utf16.Encode([]rune(label)))),
 				})
-				rich.Text += "\n" + label
+				body.Text.Text += "\n" + label
+				body.HTML += "\n" + htmlLink(entry.Link) + label + "</a>"
 			}
 		}
-		if step.Text || len(utf16.Encode([]rune(rich.Text))) <= maxCaptionUnits {
-			if level == withButtons && rich.Text != "" {
+		if step.Text || len(utf16.Encode([]rune(body.Text.Text))) <= maxCaptionUnits {
+			if body.Text.Text == "" {
+				return nil, nil, nil
+			}
+			var keys message.Segment
+			if level == withButtons {
 				keys = message.Buttons(append(row, DeliverySettings.Button(ctx.T("settings"), sub.ID)))
 			}
-			return rich, keys, nil
+			if native {
+				return telegramHTML.Segment(htmlPayload{Text: body.HTML}), keys, nil
+			}
+			return body.Text, keys, nil
 		}
 		if !sub.Telegraph || entry.TelegraphURL == "" || settings.PreviewCharacters == 0 {
-			return message.TextSegment{}, nil, nil
+			return nil, nil, nil
 		}
 		settings.PreviewCharacters = 0
 	}
+}
+
+// composeDelivery 组合一次发送：标准正文写入首项媒体说明，Telegram HTML 和独立正文跟在媒体后面。
+func composeDelivery(media message.Chain, body, keys message.Segment) message.Chain {
+	chain := slices.Clone(media)
+	if text, ok := body.(message.TextSegment); ok && len(chain) > 0 {
+		chain[0] = withCaption(chain[0], text.Text)
+	} else if body != nil {
+		chain = append(chain, body)
+	}
+	if keys != nil {
+		chain = append(chain, keys)
+	}
+	return chain
 }
 
 // deliverStep 执行当前投递步骤并保存回执与进度；只返回存储错误和无法自动恢复的发送错误。
@@ -303,9 +339,6 @@ func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.
 		return finishDelivery(db, sub.ID, entry.ID, now)
 	}
 	var chain message.Chain
-	if step.Text {
-		chain = message.Chain{message.Text("")}
-	}
 	for index, item := range step.Media {
 		source := message.MediaSource{HTTPSURL: item.URL}
 		mime := ""
@@ -318,11 +351,11 @@ func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.
 		}
 		chain = append(chain, mediaSegment(item, source, mime, step.AsFile))
 	}
-	level := noCaption
+	level, html := noCaption, false
 	if !delivery.CaptionSent {
-		level = deliveryFormat(ctx, sub.Session, step, chain[0])
+		level, html = deliveryFormat(ctx, sub.Session, step, chain)
 	}
-	body, keys, err := deliveryBody(ctx, entry, source, sub, settings, step, level)
+	body, keys, err := deliveryBody(ctx, entry, source, sub, settings, step, level, html)
 	if err != nil {
 		return err
 	}
@@ -334,20 +367,15 @@ func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.
 	var result *message.SendResult
 	var sendErr error
 	for {
-		chain[0] = withCaption(chain[0], body)
-		outgoing := chain
-		if keys != nil {
-			outgoing = append(chain, keys)
-		}
-		result, sendErr = send.Send(ctx, sub.Session, outgoing, send.Options{KeepSegmentIndexes: true})
+		result, sendErr = send.Send(ctx, sub.Session, composeDelivery(chain, body, keys), send.Options{KeepSegmentIndexes: true})
 		if errcode.Of(sendErr) != errcode.Unsupported || (result != nil && result.Status != message.SendRejected) {
 			break
 		}
-		if body.Text == "" || (step.Text && level == plainBody) {
+		if body == nil || (step.Text && level == plainBody) {
 			break
 		}
 		level++
-		body, keys, err = deliveryBody(ctx, entry, source, sub, settings, step, level)
+		body, keys, err = deliveryBody(ctx, entry, source, sub, settings, step, level, html)
 		if err != nil {
 			return errors.Join(sendErr, err)
 		}
@@ -366,7 +394,7 @@ func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.
 	interval := time.Duration(max(1, len(step.Media))) * SendInterval
 	if sendErr == nil && result != nil && result.Status == message.SendAccepted {
 		delivery.Position++
-		if !step.Text && body.Text != "" {
+		if !step.Text && body != nil {
 			delivery.CaptionSent = true
 		}
 	} else {
@@ -399,7 +427,7 @@ func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.
 			if unknown {
 				delivery.Unknown = true
 			} else {
-				if accepted[0] && body.Text != "" {
+				if accepted[0] && body != nil {
 					delivery.CaptionSent = true
 				}
 				var remaining []deliveryStep

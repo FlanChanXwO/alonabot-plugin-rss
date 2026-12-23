@@ -8,7 +8,7 @@
 | --- | --- |
 | /sub URL | 订阅源，重复订阅返回已有编号 |
 | /unsub [编号或 URL] | 指定编号或 URL 立即退订；省略参数时选择订阅再确认 |
-| /list | 查看编号、源链接、状态、间隔和标签，点订阅进入设置 |
+| /list | 查看总数、编号、源链接和标签，点订阅进入设置；已暂停的订阅带 ⏸️ |
 | /set [编号] | 打开设置面板；省略编号时先选择订阅 |
 | /check | 最近抓取时间、源错误与待确认投递 |
 | /setfeedtag 编号 [标签...] | 最多三个标签；省略标签时清空 |
@@ -120,9 +120,11 @@ print(f"Exported {len(rows)} feeds to {output}")
 
 单图、GIF、视频和独立文字推送在正文下方显示「原文」与「设置」。点「设置」会重新检查权限并另发面板，原推送保留。从列表打开设置仍在原消息内操作。相册只在首项说明末尾显示「原文」链接。没有原文地址时省略该入口，HTTP 地址用正文链接，HTTPS 地址可用按钮。自定义模板沿用这些规则。
 
+媒体说明的加粗、链接和折叠引用需要声明了 `telegram.html` 格式的 Telegram 适配器，且 `message_format` 为 `html`。旧版适配器和其他平台的媒体说明为纯文本，末尾附完整网址，按钮只有「设置」。`markdown` 模板的媒体说明也按纯文本发送，独立正文保留格式。
+
 默认 HTML 将来源加粗，标题链接到原文，预览放进可折叠引用。有 Telegraph 阅读页时显示「阅读全文」，末尾显示标签。Markdown 保留普通预览。标题取自正文开头时（X 的推文常见），用正文首行作标题，预览只放其余内容，比较时忽略空白和冒号。标题被截断且首行超过 `preview_characters` 时保留原标题。没有标题的条目同样取正文首行。其余正文按 `preview_characters` 取预览。
 
-自定义模板使用 Go `text/template`，可用字段为 `SourceTitle`、`ContentTitle`、`RawLink`、`PreviewText`、`Tags`、`TelegraphURL`、`EnableTelegraph`。插值按 HTML 或 Markdown 转义，模板语法错误会阻止激活。HTML 支持 `<blockquote>` 和 `<blockquote expandable>`。例如，只在有预览时添加普通引用。
+自定义模板使用 Go `text/template`，可用字段为 `SourceTitle`、`ContentTitle`、`RawLink`、`PreviewText`、`Tags`、`TelegraphURL`、`EnableTelegraph`。插值按 HTML 或 Markdown 转义，模板语法错误会阻止激活。HTML 支持 Telegram 的常用标签，包括 `<blockquote>`、`<blockquote expandable>` 和 `<tg-spoiler>`；`<br>`、`<p>`、`<div>` 转为换行，其他标签只保留文字。例如，只在有预览时添加普通引用。
 
 ```html
 <b>{{.SourceTitle}}</b>

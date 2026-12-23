@@ -31,6 +31,9 @@ func feedList(c translator, rows []subscription.Listing, value Value) view {
 	var v view
 	action := SelectAction
 	switch value.Mode {
+	case ListFeeds:
+		header := c.T("list_title", "n", len(rows))
+		v.text, v.plain = message.Text(header), header
 	case ChooseFeed:
 		v.text = message.Text(c.T("select_feed"))
 	case ChooseRemoval:
@@ -39,20 +42,19 @@ func feedList(c translator, rows []subscription.Listing, value Value) view {
 	}
 	var keys [][]message.Button
 	for _, row := range rows[start:end] {
-		symbol, state := "▶️", "active"
+		symbol := "▶️"
 		if row.Paused {
-			symbol, state = "⏸️", "paused"
+			symbol = "⏸️"
 		}
 		if value.Mode == ListFeeds {
-			prefix := fmt.Sprintf("[%d] ", row.ID)
-			if v.text.Text != "" {
-				prefix = "\n\n" + prefix
+			suffix := ""
+			if row.Paused {
+				suffix += " " + symbol
 			}
-			detail := fmt.Sprintf("\n%s · %s", c.T(state), c.T("minutes", "n", row.IntervalMinutes))
 			if row.Tags != "" {
-				detail += " " + row.Tags
+				suffix += " " + row.Tags
 			}
-			v.title(prefix, row.Source, detail)
+			v.title(fmt.Sprintf("\n[%d] ", row.ID), row.Source, suffix)
 		}
 		value.ID = row.ID
 		keys = append(keys, []message.Button{action.Button(fmt.Sprintf("%s [%d] %s", symbol, row.ID, row.Source.Title), value)})

@@ -2,6 +2,7 @@
   "messages": {
     "error": "Operation failed: {error}",
     "empty": "No subscriptions in this conversation.",
+    "list_title": "{n} subscribed feeds",
     "active": "Active",
     "paused": "Paused",
     "usage_sub": "Usage: /sub <RSS URL> [-100… channel ID]",

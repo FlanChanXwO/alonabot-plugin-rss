@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/AlonaBot/AlonaBot/plugintest"
+	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
@@ -120,6 +121,43 @@ func TestRSSCommands(t *testing.T) {
 	}
 	h.Text(chat, user, "/unsub 1").RequireReply(t, "Subscription removed.")
 	h.Text(chat, user, "/list").RequireReply(t, "No subscriptions in this conversation.")
+}
+
+// TestTelegramDelivery 验证 Telegram 适配器声明 HTML 格式后，媒体说明使用折叠引用并附原文按钮。
+func TestTelegramDelivery(t *testing.T) {
+	var updated atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		extra := ""
+		if updated.Load() {
+			extra = `<item><guid>new</guid><title>A &amp; B</title><link>https://example.com/new?a=1&amp;b=2</link><description><![CDATA[1 &lt; 2<img src="https://example.com/a.jpg">]]></description></item>`
+		}
+		_, _ = fmt.Fprintf(w, `<rss version="2.0"><channel><title>Feed</title>%s<item><guid>old</guid><title>Old</title></item></channel></rss>`, extra)
+	}))
+	defer server.Close()
+	type payload struct {
+		Text string `json:"text"`
+	}
+	html := message.Define[payload](adapter.Namespace("telegram")).Name("html")
+	p := New()
+	h := plugintest.New(t).Adapter("telegram", html.Directions(false, true)).Plugin(p).
+		Config(p, `{"refresh_minutes":1}`).WithClock(plugintest.NewClock(time.Now().Add(time.Hour))).Start()
+	user := plugintest.User{ID: "1"}
+	h.Text(plugintest.Private(user.ID), user, "/sub "+server.URL).RequireReply(t, "Subscribed [1] Feed")
+	updated.Store(true)
+	h.Trigger(p, "rss.refresh")
+	h.Trigger(p, "rss.deliver")
+	sends := h.TakeBackgroundSends()
+	if len(sends) != 1 || len(sends[0].Chain) != 3 {
+		t.Fatalf("delivery: %+v", sends)
+	}
+	body, err := html.Decode(sends[0].Chain[1])
+	want := "<b>Feed</b>\n<a href=\"https://example.com/new?a=1&amp;b=2\">A &amp; B</a>\n<blockquote expandable>1 &lt; 2</blockquote>"
+	if err != nil || body.Text != want {
+		t.Fatalf("caption: %q, %v", body.Text, err)
+	}
+	if keys := sends[0].Chain[2].(message.ButtonsSegment).Rows[0]; len(keys) != 2 || keys[0].URL != "https://example.com/new?a=1&b=2" {
+		t.Fatalf("buttons: %+v", keys)
+	}
 }
 
 // TestSubscribeTimeoutReply 验证慢源未响应时，命令仍有时间发送失败提示。

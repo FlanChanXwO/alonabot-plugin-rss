@@ -2,6 +2,7 @@
   "messages": {
     "error": "操作失败：{error}",
     "empty": "当前会话或话题没有订阅。",
+    "list_title": "共订阅 {n} 个源",
     "active": "运行中",
     "paused": "已暂停",
     "usage_sub": "用法：/sub <RSS URL> [数字频道 ID]",

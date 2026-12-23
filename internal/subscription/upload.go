@@ -111,19 +111,18 @@ func mediaSegment(item Media, source message.MediaSource, mime string, asFile bo
 	return message.FileSegment{Source: source, Filename: filename, MIME: mime}
 }
 
-// withCaption 替换媒体说明或独立正文；标准媒体说明只有纯文本。
-func withCaption(segment message.Segment, body message.TextSegment) message.Segment {
+// withCaption 设置标准媒体片段的纯文本说明。
+func withCaption(segment message.Segment, caption string) message.Segment {
 	switch item := segment.(type) {
 	case message.ImageSegment:
-		item.Caption = body.Text
+		item.Caption = caption
 		return item
 	case message.VideoSegment:
-		item.Caption = body.Text
+		item.Caption = caption
 		return item
 	case message.FileSegment:
-		item.Caption = body.Text
+		item.Caption = caption
 		return item
-	default:
-		return body
 	}
+	return segment
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	htmlstd "html"
 	"regexp"
+	"slices"
 	"strings"
 	"text/template"
 	"unicode/utf16"
@@ -72,8 +73,15 @@ func plainHTML(body string) string {
 	return strings.TrimSpace(text.String())
 }
 
+// rendered 保存同一正文供不同平台使用的写法。
+type rendered struct {
+	Text  message.TextSegment
+	HTML  string // Telegram HTML；Markdown 模板为空。
+	Plain string // 带完整网址的纯文本。
+}
+
 // render 按当前模板和订阅设置渲染正文及媒体说明，并转义插入的文本。
-func render(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscription, settings Settings) (message.TextSegment, string, error) {
+func render(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscription, settings Settings) (rendered, error) {
 	title, body := splitTitle(entry.Title, plainHTML(entry.Body), settings.PreviewCharacters)
 	preview := []rune(body)
 	if len(preview) > settings.PreviewCharacters {
@@ -96,39 +104,38 @@ func render(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscription, 
 	}
 	parsed, err := parseTemplate(settings)
 	if err != nil {
-		return message.TextSegment{}, "", err
+		return rendered{}, err
 	}
 	var output bytes.Buffer
 	if err = parsed.Execute(&output, values); err != nil {
-		return message.TextSegment{}, "", fmt.Errorf("render message template: %w", err)
+		return rendered{}, fmt.Errorf("render message template: %w", err)
 	}
-	var rich message.TextSegment
-	var plain string
+	var result rendered
 	if settings.Format == "markdown" {
 		text, err := markdown.RichText(output.String())
 		if err != nil {
-			return rich, "", fmt.Errorf("render Markdown: %w", err)
+			return rendered{}, fmt.Errorf("render Markdown: %w", err)
 		}
-		rich.Text = text.Text
+		result.Text.Text = text.Text
 		for _, e := range text.Entities {
-			rich.Entities = append(rich.Entities, message.TextEntity{
+			result.Text.Entities = append(result.Text.Entities, message.TextEntity{
 				Type: message.EntityType(e.Type), OffsetUTF16: e.OffsetUtf16, LengthUTF16: e.LengthUtf16,
 				URL: e.GetUrl(), Language: e.GetLanguage(),
 			})
 		}
-		plain = markdown.PlainText(output.String())
+		result.Plain = markdown.PlainText(output.String())
 	} else {
-		rich, err = richHTML(output.String())
+		result.Text, result.HTML, err = richHTML(output.String())
 		if err != nil {
-			return rich, "", err
+			return rendered{}, err
 		}
-		plain = rich.Text
+		result.Plain = result.Text.Text
 	}
-	plain = captionLinks(plain, entry.Link)
+	result.Plain = captionLinks(result.Plain, entry.Link)
 	if sub.Telegraph {
-		plain = captionLinks(plain, entry.TelegraphURL)
+		result.Plain = captionLinks(result.Plain, entry.TelegraphURL)
 	}
-	return rich, plain, nil
+	return result, nil
 }
 
 // titleSpacing 是标题与正文之间只影响排版的差异，社交平台常把换行写成空格或冒号。
@@ -167,25 +174,58 @@ func escapeMarkdown(s string) string {
 	return strings.NewReplacer("\\", "\\\\", "*", "\\*", "_", "\\_", "[", "\\[", "]", "\\]", "(", "\\(", ")", "\\)", "`", "\\`").Replace(s)
 }
 
-// richHTML 将 HTML 转为文本和 UTF-16 偏移的消息实体。
-func richHTML(body string) (message.TextSegment, error) {
+// richHTML 将模板 HTML 转为标准消息实体，并整理成 Telegram 接受的 HTML。
+//
+// 两种结果的可见文字相同。引用没有对应的标准实体，只保留在 HTML 中；Telegram 拒绝嵌套引用，只取最外层。
+func richHTML(body string) (message.TextSegment, string, error) {
 	document, err := html.Parse(strings.NewReader(body))
 	if err != nil {
-		return message.TextSegment{}, err
+		return message.TextSegment{}, "", err
 	}
-	var text strings.Builder
+	var text, markup strings.Builder
+	write := func(s string) {
+		text.WriteString(s)
+		markup.WriteString(htmlstd.EscapeString(s))
+	}
+	quoted := false
 	var entities []message.TextEntity
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
 		if n.Type == html.TextNode {
-			text.WriteString(n.Data)
+			write(n.Data)
 			return
+		}
+		quote := n.Data == "blockquote" && !quoted
+		closing := ""
+		switch n.Data {
+		case "b", "strong", "i", "em", "u", "ins", "s", "strike", "del", "code", "pre", "tg-spoiler":
+			markup.WriteString("<" + n.Data + ">")
+			closing = "</" + n.Data + ">"
+		case "a":
+			if href := attribute(n, "href"); href != "" {
+				markup.WriteString(htmlLink(href))
+				closing = "</a>"
+			}
+		case "blockquote":
+			if quote {
+				quoted = true
+				closing = "</blockquote>"
+				if slices.ContainsFunc(n.Attr, func(a html.Attribute) bool { return a.Key == "expandable" }) {
+					markup.WriteString("<blockquote expandable>")
+				} else {
+					markup.WriteString("<blockquote>")
+				}
+			}
 		}
 		start := uint32(len(utf16.Encode([]rune(text.String()))))
 		for child := n.FirstChild; child != nil; child = child.NextSibling {
 			walk(child)
 		}
 		end := uint32(len(utf16.Encode([]rune(text.String()))))
+		markup.WriteString(closing)
+		if quote {
+			quoted = false
+		}
 		entity := message.TextEntity{OffsetUTF16: start, LengthUTF16: end - start}
 		switch n.Data {
 		case "b", "strong":
@@ -203,15 +243,16 @@ func richHTML(body string) (message.TextSegment, error) {
 		case "a":
 			entity.Type = message.EntityTextLink
 			entity.URL = attribute(n, "href")
-		case "br":
-			text.WriteByte('\n')
-		case "p", "div":
-			text.WriteByte('\n')
+		case "br", "p", "div":
+			write("\n")
 		}
 		if entity.Type != 0 && entity.LengthUTF16 > 0 && (entity.Type != message.EntityTextLink || entity.URL != "") {
 			entities = append(entities, entity)
 		}
 	}
 	walk(document)
-	return message.TextSegment{Text: text.String(), Entities: entities}, nil
+	return message.TextSegment{Text: text.String(), Entities: entities}, markup.String(), nil
 }
+
+// htmlLink 返回链接的开始标签。
+func htmlLink(href string) string { return `<a href="` + htmlstd.EscapeString(href) + `">` }
