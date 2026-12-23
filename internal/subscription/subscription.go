@@ -51,7 +51,14 @@ func Subscribe(ctx context.Context, target Target, rawURL string, settings Setti
 	sourceLookup := db.Limit(1).Find(&src, Source{URL: rawURL})
 	err = sourceLookup.Error
 	if err == nil && sourceLookup.RowsAffected == 0 {
-		parsed, e := fetch(ctx, rawURL, settings)
+		// 提前结束抓取，给回复留出时间，数据库操作仍用原上下文。
+		fetchCtx := ctx
+		if deadline, ok := ctx.Deadline(); ok {
+			var cancel context.CancelFunc
+			fetchCtx, cancel = context.WithDeadline(ctx, deadline.Add(-5*time.Second))
+			defer cancel()
+		}
+		parsed, e := fetch(fetchCtx, rawURL, settings)
 		if e != nil {
 			return Listing{}, false, e
 		}

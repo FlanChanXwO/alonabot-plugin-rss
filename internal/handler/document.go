@@ -64,7 +64,7 @@ func ImportDocument(c *sdk.ContinuationContext) error {
 			}
 			_, _, e = subscription.Subscribe(c, target, outline.URL, settings)
 			if e != nil {
-				failures = append(failures, outline.URL+": "+e.Error())
+				failures = append(failures, outline.URL+": "+subscriptionError(c, e))
 			} else {
 				success++
 			}

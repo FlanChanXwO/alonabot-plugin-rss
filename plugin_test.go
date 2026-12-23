@@ -97,3 +97,18 @@ func TestRSSCommands(t *testing.T) {
 	h.Text(chat, user, "/unsub 1").RequireReply(t, "Subscription removed.")
 	h.Text(chat, user, "/list").RequireReply(t, "No subscriptions in this conversation.")
 }
+
+// TestSubscribeTimeoutReply 验证慢源未响应时，命令仍有时间发送失败提示。
+func TestSubscribeTimeoutReply(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+	h := plugintest.New(t).Plugin(New()).Start()
+	user := plugintest.User{ID: "reader"}
+	start := time.Now()
+	h.Text(plugintest.Private(user.ID), user, "/sub "+server.URL).RequireReply(t, "Operation failed: The feed did not respond in time. Please try again later.")
+	if elapsed := time.Since(start); elapsed >= 30*time.Second {
+		t.Fatalf("reply arrived after command deadline: %s", elapsed)
+	}
+}
