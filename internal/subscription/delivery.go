@@ -253,7 +253,7 @@ func deliveryBody(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscrip
 		}
 		var keys message.Segment
 		var row []message.Button
-		if level == plainBody {
+		if !step.Text || level == plainBody {
 			rich = message.Text(plain)
 		} else if entry.Link != "" {
 			label := ctx.T("original")

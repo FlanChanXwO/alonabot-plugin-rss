@@ -188,14 +188,6 @@ func richHTML(body string) (message.TextSegment, error) {
 		end := uint32(len(utf16.Encode([]rune(text.String()))))
 		entity := message.TextEntity{OffsetUTF16: start, LengthUTF16: end - start}
 		switch n.Data {
-		case "blockquote":
-			entity.Type = message.EntityBlockquote
-			for _, attr := range n.Attr {
-				if attr.Key == "expandable" {
-					entity.Type = message.EntityExpandableBlockquote
-					break
-				}
-			}
 		case "b", "strong":
 			entity.Type = message.EntityBold
 		case "i", "em":

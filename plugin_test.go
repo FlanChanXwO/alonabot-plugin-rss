@@ -91,12 +91,11 @@ func TestRSSCommands(t *testing.T) {
 		t.Fatalf("delivery sends: %+v", sends)
 	}
 	imagePart, ok := sends[0].Chain[0].(message.ImageSegment)
-	entities := imagePart.CaptionEntities
-	if !ok || imagePart.Caption != "Test feed\nNew article\nArticle preview\n#news #updates" || len(entities) != 3 || entities[0].Type != message.EntityBold || entities[1].URL != "https://example.com/new" || entities[2].Type != message.EntityExpandableBlockquote || len(sends[0].Chain) != 2 {
-		t.Fatalf("rich GIF caption: %+v", sends[0].Chain)
+	if !ok || imagePart.Caption != "Test feed\nNew article\nArticle preview\n#news #updates\nhttps://example.com/new" || len(sends[0].Chain) != 2 {
+		t.Fatalf("GIF caption: %+v", sends[0].Chain)
 	}
 	keys := sends[0].Chain[1].(message.ButtonsSegment).Rows[0]
-	if len(keys) != 2 || keys[0].URL != entities[1].URL {
+	if len(keys) != 1 {
 		t.Fatalf("delivery buttons: %+v", keys)
 	}
 	panel := h.Click(user, sends[0], "rss.delivery_settings")
