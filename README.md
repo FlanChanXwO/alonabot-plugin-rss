@@ -29,6 +29,10 @@ Source builds require **component protocol 3.0**. Build the CLI from the SDK pin
 
 Choose a feed in `/list` or `/set` to open its settings. ▶️ means active and ⏸️ means paused. After selecting **Set tags**, send up to three space-separated tags within 60 seconds, or clear or cancel. Use `/unsub` to select and confirm, or `/unsub 1` to remove subscription 1 immediately. On platforms without buttons, `/list` shows every feed in one text list. Plain text includes the source URL.
 
-For proxy URLs with no clear media type, RSS checks the response headers and the beginning of the file. GIFs upload separately. If a video exceeds 48 MiB during download, fails to download or is ultimately rejected, RSS tries its poster once when available.
+Posts show a bold source, a linked title and an expandable HTML preview. The preview skips text already used as the title. Open the original or tap **Settings** on a single photo, GIF, video or text post. Settings opens in a separate message. Albums include the original link in the caption. Plain text keeps the full URLs.
+
+For ambiguous proxy URLs, RSS checks the response headers and the beginning of the file. GIFs upload separately. If a video exceeds the download limit, fails to download or is ultimately rejected, RSS tries its poster once when available and notes this in the caption. If the platform rejects a photo for its size or dimensions, RSS tries the original as a file once.
+
+`max_media_mb` defaults to 48 MiB per download. Telegram’s hosted Bot API accepts photos up to 10 MB and files up to 50 MB. Raise the limit only when using a self-hosted Bot API server. Core allows up to 100 MiB per item.
 
 Group and channel management requires administrator permission. See the [usage guide (Chinese)](docs/agent/usage.md) for permissions, OPML, configuration and delivery recovery, or the [development guide (Chinese)](docs/agent/development.md) to run from source.

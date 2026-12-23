@@ -51,6 +51,7 @@ type panelContext interface {
 	subscription.Invocation
 	translator
 	Reply(string, ...message.Segment) error
+	Send(message.Content, ...send.Options) (*message.SendResult, error)
 	Edit(string, message.Content) (*message.SendResult, error)
 }
 
@@ -83,8 +84,8 @@ func (v view) display(write func(message.Chain) (*message.SendResult, error)) er
 	return err
 }
 
-// send 沿用命令的回复配置。
-func (v view) send(c *sdk.CommandContext) error {
+// send 沿用当前会话的回复配置。
+func (v view) send(c panelContext) error {
 	return v.display(func(chain message.Chain) (*message.SendResult, error) {
 		return c.Send(chain, send.Options{ReplyConfig: true})
 	})
@@ -129,8 +130,8 @@ func settingsContent(c panelContext, row subscription.Listing, value Value) (vie
 	return v, nil
 }
 
-// SendSettings 从命令直接打开面板。
-func SendSettings(c *sdk.CommandContext, row subscription.Listing) error {
+// SendSettings 从命令或推送另发面板。
+func SendSettings(c panelContext, row subscription.Listing) error {
 	v, err := settingsContent(c, row, Value{Target: subscription.Target{Instance: row.Instance, Session: row.Session}, ID: row.ID})
 	if err != nil {
 		return failure(c, err)

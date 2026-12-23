@@ -3,16 +3,28 @@ package subscription
 import (
 	"bytes"
 	"fmt"
-	"github.com/AlonaBot/AlonaBot/sdk/message"
-	"golang.org/x/net/html"
 	htmlstd "html"
+	"regexp"
 	"strings"
 	"text/template"
 	"unicode/utf16"
+
+	"github.com/AlonaBot/AlonaBot/contracts/markdown"
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"golang.org/x/net/html"
 )
 
-const defaultHTMLTemplate = "<b>{{.SourceTitle}}</b>\n<a href=\"{{.RawLink}}\">{{.ContentTitle}}</a>{{if .PreviewText}}\n{{.PreviewText}}{{end}}{{if .EnableTelegraph}}\n{{.TelegraphURL}}{{end}}{{if .Tags}}\n{{.Tags}}{{end}}"
-const defaultMarkdownTemplate = "**{{.SourceTitle}}**\n[{{.ContentTitle}}]({{.RawLink}}){{if .PreviewText}}\n{{.PreviewText}}{{end}}{{if .EnableTelegraph}}\n{{.TelegraphURL}}{{end}}{{if .Tags}}\n{{.Tags}}{{end}}"
+const defaultHTMLTemplate = `<b>{{.SourceTitle}}</b>
+<a href="{{.RawLink}}">{{.ContentTitle}}</a>{{if .PreviewText}}
+<blockquote expandable>{{.PreviewText}}</blockquote>{{end}}{{if .EnableTelegraph}}
+<a href="{{.TelegraphURL}}">{{.ReadMore}}</a>{{end}}{{if .Tags}}
+{{.Tags}}{{end}}`
+const defaultMarkdownTemplate = `**{{.SourceTitle}}**
+{{if .RawLink}}[{{.ContentTitle}}]({{.RawLink}}){{else}}{{.ContentTitle}}{{end}}{{if .PreviewText}}
+{{.PreviewText}}{{end}}{{if .EnableTelegraph}}
+[{{.ReadMore}}]({{.TelegraphURL}}){{end}}{{if .Tags}}
+{{.Tags}}{{end}}`
 const maxCaptionUnits = 1024 // Telegram caption 使用 UTF-16 码元。
 
 // parseTemplate 按消息格式选择默认模板，解析自定义模板并报告缺失字段错误。
@@ -61,12 +73,16 @@ func plainHTML(body string) string {
 }
 
 // render 按当前模板和订阅设置渲染正文及媒体说明，并转义插入的文本。
-func render(entry Entry, source Source, sub Subscription, settings Settings, telegraph string) (message.Segment, string, error) {
-	preview := []rune(plainHTML(entry.Body))
+func render(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscription, settings Settings) (message.TextSegment, string, error) {
+	title, body := splitTitle(entry.Title, plainHTML(entry.Body), settings.PreviewCharacters)
+	preview := []rune(body)
 	if len(preview) > settings.PreviewCharacters {
 		preview = preview[:settings.PreviewCharacters]
 	}
-	values := map[string]any{"SourceTitle": source.Title, "ContentTitle": entry.Title, "RawLink": entry.Link, "PreviewText": string(preview), "Tags": sub.Tags, "TelegraphURL": telegraph, "EnableTelegraph": sub.Telegraph && telegraph != ""}
+	values := map[string]any{"SourceTitle": source.Title, "ContentTitle": title, "RawLink": entry.Link, "PreviewText": string(preview), "Tags": sub.Tags, "TelegraphURL": entry.TelegraphURL, "EnableTelegraph": sub.Telegraph && entry.TelegraphURL != ""}
+	if settings.Template == "" {
+		values["ReadMore"] = ctx.T("read_more")
+	}
 	for key, value := range values {
 		text, ok := value.(string)
 		if !ok {
@@ -80,18 +96,60 @@ func render(entry Entry, source Source, sub Subscription, settings Settings, tel
 	}
 	parsed, err := parseTemplate(settings)
 	if err != nil {
-		return nil, "", err
+		return message.TextSegment{}, "", err
 	}
 	var output bytes.Buffer
 	if err = parsed.Execute(&output, values); err != nil {
-		return nil, "", fmt.Errorf("render message template: %w", err)
+		return message.TextSegment{}, "", fmt.Errorf("render message template: %w", err)
 	}
+	var rich message.TextSegment
+	var plain string
 	if settings.Format == "markdown" {
-		segment := message.Markdown(output.String())
-		return segment, captionLinks(segment.PlainText().Text, entry.Link, telegraph), nil
+		text, err := markdown.RichText(output.String())
+		if err != nil {
+			return rich, "", fmt.Errorf("render Markdown: %w", err)
+		}
+		rich.Text = text.Text
+		for _, e := range text.Entities {
+			rich.Entities = append(rich.Entities, message.TextEntity{
+				Type: message.EntityType(e.Type), OffsetUTF16: e.OffsetUtf16, LengthUTF16: e.LengthUtf16,
+				URL: e.GetUrl(), Language: e.GetLanguage(),
+			})
+		}
+		plain = markdown.PlainText(output.String())
+	} else {
+		rich, err = richHTML(output.String())
+		if err != nil {
+			return rich, "", err
+		}
+		plain = rich.Text
 	}
-	rich, err := richHTML(output.String())
-	return rich, captionLinks(rich.Text, entry.Link, telegraph), err
+	plain = captionLinks(plain, entry.Link)
+	if sub.Telegraph {
+		plain = captionLinks(plain, entry.TelegraphURL)
+	}
+	return rich, plain, nil
+}
+
+// titleSpacing 是标题与正文之间只影响排版的差异，社交平台常把换行写成空格或冒号。
+var titleSpacing = regexp.MustCompile(`[\s\p{Z}:：]+`)
+
+// splitTitle 在标题取自正文开头时改用正文首行，避免标题和预览重复；首行超过 limit 时保留截断的标题。
+func splitTitle(title, body string, limit int) (string, string) {
+	title = strings.TrimSpace(title)
+	whole := strings.TrimSuffix(strings.TrimSuffix(title, "…"), "...")
+	first, rest, _ := strings.Cut(body, "\n")
+	first = strings.TrimSpace(first)
+	lead := titleSpacing.ReplaceAllString(whole, "")
+	if first == "" || !strings.HasPrefix(titleSpacing.ReplaceAllString(body, ""), lead) {
+		return title, body
+	}
+	complete := lead != "" && len(lead) >= len(titleSpacing.ReplaceAllString(first, ""))
+	truncated := lead == "" || whole != title
+	if complete || truncated && len([]rune(first)) <= limit {
+		return first, strings.TrimSpace(rest)
+	}
+	return title, body
 }
 
 // captionLinks 为纯文本 caption 保留富文本链接的实际地址。
@@ -130,6 +188,14 @@ func richHTML(body string) (message.TextSegment, error) {
 		end := uint32(len(utf16.Encode([]rune(text.String()))))
 		entity := message.TextEntity{OffsetUTF16: start, LengthUTF16: end - start}
 		switch n.Data {
+		case "blockquote":
+			entity.Type = message.EntityBlockquote
+			for _, attr := range n.Attr {
+				if attr.Key == "expandable" {
+					entity.Type = message.EntityExpandableBlockquote
+					break
+				}
+			}
 		case "b", "strong":
 			entity.Type = message.EntityBold
 		case "i", "em":

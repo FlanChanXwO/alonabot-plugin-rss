@@ -103,6 +103,7 @@ print(f"Exported {len(rows)} feeds to {output}")
 | 字段 | 默认值与用途 |
 | --- | --- |
 | refresh_minutes | 10，默认刷新／投递间隔 |
+| max_media_mb | 单个媒体下载上限，默认 48 MiB，整数 1–100。Telegram 官方 Bot API 最多上传 50 MB，只有使用自建 Bot API 服务时才需要调大。Core 单个媒体上限为 100 MiB。 |
 | preview_characters | 400，预览字符数；0 关闭预览 |
 | message_template | 空时使用内置模板 |
 | message_format | html，可改 markdown |
@@ -117,20 +118,25 @@ print(f"Exported {len(rows)} feeds to {output}")
 
 ## 模板与媒体
 
-模板使用 Go text/template，字段为 SourceTitle、ContentTitle、RawLink、PreviewText、Tags、TelegraphURL、EnableTelegraph。插值按 html／markdown 转义，模板语法错误会阻止激活。
+单图、GIF、视频和独立文字推送在正文下方显示「原文」与「设置」。点「设置」会重新检查权限并另发面板，原推送保留。从列表打开设置仍在原消息内操作。相册只在首项说明末尾显示「原文」链接。没有原文地址时省略该入口，HTTP 地址用正文链接，HTTPS 地址可用按钮。自定义模板沿用这些规则。
+
+默认 HTML 将来源加粗，标题链接到原文，预览放进可折叠引用。有 Telegraph 阅读页时显示「阅读全文」，末尾显示标签。Markdown 保留普通预览。标题取自正文开头时（X 的推文常见），用正文首行作标题，预览只放其余内容，比较时忽略空白和冒号。标题被截断且首行超过 `preview_characters` 时保留原标题。没有标题的条目同样取正文首行。其余正文按 `preview_characters` 取预览。
+
+自定义模板使用 Go `text/template`，可用字段为 `SourceTitle`、`ContentTitle`、`RawLink`、`PreviewText`、`Tags`、`TelegraphURL`、`EnableTelegraph`。插值按 HTML 或 Markdown 转义，模板语法错误会阻止激活。HTML 支持 `<blockquote>` 和 `<blockquote expandable>`。例如，只在有预览时添加普通引用。
 
 ```html
 <b>{{.SourceTitle}}</b>
-<a href="{{.RawLink}}">{{.ContentTitle}}</a>
-{{.PreviewText}}
-{{.Tags}}
+<a href="{{.RawLink}}">{{.ContentTitle}}</a>{{if .PreviewText}}
+<blockquote>{{.PreviewText}}</blockquote>{{end}}
 ```
 
-创建投递时，源地址和标签无法确定媒体类型的项目会并发读取响应头和文件开头，探测失败时记录警告并沿用原推断。GIF 单独上传，平台明确拒绝后继续投递正文。连续图片与视频每组最多十项；GIF 和音频单独发送，每条目最多四十个媒体地址。MP4 动图作为视频。视频超过下载上限、下载失败或最终被平台明确拒绝时，尝试发送一次 `poster` 封面。没有封面或封面失败时跳过该项。音频作为文件，通知采用框架默认行为。
+创建投递时，源地址和标签无法确定媒体类型的项目会并发读取响应头和文件开头，探测失败时记录警告并沿用原推断。GIF 单独上传，平台明确拒绝后继续投递正文。连续图片与视频每组最多十项；GIF 和音频单独发送，每条目最多四十个媒体地址。MP4 动图作为视频。视频超过下载上限、下载失败或最终被平台明确拒绝时，尝试发送一次 `poster` 封面。发送封面时在说明中注明视频发送失败。没有封面或封面失败时跳过该项。平台取不到相册中的链接时，先下载并整组上传，仍被拒绝才拆成单条。音频作为文件，通知采用框架默认行为。
 
-平台不支持富文本时，推送改用纯文本，链接以完整地址显示。平台不支持文件说明时，先发文件，再单独发送正文。
+说明超过 1024 个 UTF-16 码元时，有 Telegraph 阅读页就先去掉预览。仍然超长或没有阅读页时，正文在媒体之后单独发送。启用 Telegraph 后，长正文可生成阅读页，超过十项媒体的图集沿用阅读页展示。
 
-框架媒体说明为纯文本，说明中保留原文和阅读页实际 URL；超出 caption 限制时使用独立富文本正文。启用 Telegraph 后，长正文可生成阅读页，超过十项媒体的图集沿用阅读页展示。下载沿用 48 MiB 上限及 45 秒请求预算，并受框架调用 Context 的期限约束。
+已知平台限制会提前应用。平台明确拒绝且尚未送达时，依次去掉按钮并补上原文链接、使用带完整网址的纯文本、去掉媒体说明并在末尾发送正文。QQ 的媒体说明和 OneBot 11 的正文直接使用纯文本。OneBot 11 的文件另发正文。
+
+Telegram 图片上限为 10 MB。图片因大小或尺寸被明确拒绝时，插件改发一次原图文件。文件也被拒绝就跳过该项，保留正文。下载按 `max_media_mb` 限制大小，每个文件最多下载 5 分钟，并受框架调用 Context 的期限约束。
 
 ## 检查投递
 

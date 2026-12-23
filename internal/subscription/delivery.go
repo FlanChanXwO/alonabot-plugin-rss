@@ -17,6 +17,8 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/button"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/AlonaBot/sdk/send"
@@ -28,9 +30,10 @@ import (
 const SendInterval = 3500 * time.Millisecond
 
 type deliveryStep struct {
-	Media []Media
-	Local bool
-	Text  bool
+	Media  []Media
+	Local  bool
+	AsFile bool `json:",omitempty"`
+	Text   bool
 }
 
 var retryAfterPattern = regexp.MustCompile(`retry_after=(\d+) seconds`)
@@ -85,7 +88,7 @@ func encodeSteps(steps []deliveryStep) (string, error) {
 }
 
 // Deliver 执行一项到期投递步骤；每次调度保存进度后返回。
-func Deliver(ctx context.Context, settings Settings, now time.Time) error {
+func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 	db, err := database(ctx)
 	if err != nil {
 		return err
@@ -186,8 +189,100 @@ func Deliver(ctx context.Context, settings Settings, now time.Time) error {
 	return nil
 }
 
-// deliverStep 执行当前投递步骤，保存回执与进度，并返回发送及存储错误。
-func deliverStep(ctx context.Context, db *gorm.DB, settings Settings, now time.Time, sub Subscription, destination Destination, delivery Delivery) error {
+// DeliverySettings 只携带订阅编号，目标由点击所在的会话确定。
+var DeliverySettings = button.Button[uint]("rss.delivery_settings")
+
+var imageSizeError = regexp.MustCompile(`(?i)PHOTO_INVALID_DIMENSIONS|PHOTO_TOO_BIG|FILE_TOO_BIG|request entity too large|(?:file|photo|image) (?:is )?too (?:big|large)`)
+
+type bodyFormat int
+
+const (
+	withButtons bodyFormat = iota
+	linkedBody
+	plainBody
+	noCaption
+)
+
+// deliveryFormat 仅跳过已知不支持的组合，能力未知时由实际发送决定。
+func deliveryFormat(ctx *sdk.TaskContext, sid string, step deliveryStep, first message.Segment) bodyFormat {
+	level := withButtons
+	if len(step.Media) > 1 {
+		level = linkedBody
+	}
+	client, err := ctx.AdapterFor(sid)
+	if err != nil {
+		slog.Warn("RSS adapter selection failed", "error", err)
+		return level
+	}
+	catalog, err := client.Discover()
+	if err != nil {
+		slog.Warn("RSS adapter discovery failed", "error", err)
+		return level
+	}
+	switch catalog.AdapterID {
+	case "onebot11":
+		if _, file := first.(message.FileSegment); file {
+			return noCaption
+		}
+		return plainBody
+	case "qq":
+		if !step.Text {
+			return plainBody
+		}
+	}
+	key := message.StandardButtons.Key()
+	if buttons, ok := catalog.Message(key.Name, key.Version); ok && buttons.Status == message.SupportUnsupported {
+		return linkedBody
+	}
+	return level
+}
+
+// deliveryBody 按实际发送的可见文本计算说明长度，独立正文始终使用完整预览。
+func deliveryBody(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscription, settings Settings, step deliveryStep, level bodyFormat) (message.TextSegment, message.Segment, error) {
+	if level == noCaption {
+		return message.TextSegment{}, nil, nil
+	}
+	for {
+		rich, plain, err := render(ctx, entry, source, sub, settings)
+		if err != nil {
+			return message.TextSegment{}, nil, err
+		}
+		if slices.ContainsFunc(step.Media, func(item Media) bool { return item.Cover }) {
+			rich.Text += "\n" + ctx.T("video_cover")
+			plain += "\n" + ctx.T("video_cover")
+		}
+		var keys message.Segment
+		var row []message.Button
+		if level == plainBody {
+			rich = message.Text(plain)
+		} else if entry.Link != "" {
+			label := ctx.T("original")
+			if level == withButtons && strings.HasPrefix(entry.Link, "https://") {
+				row = append(row, message.URLButton(label, entry.Link))
+			} else {
+				rich.Entities = append(rich.Entities, message.TextEntity{
+					Type: message.EntityTextLink, URL: entry.Link,
+					OffsetUTF16: uint32(len(utf16.Encode([]rune(rich.Text))) + 1),
+					LengthUTF16: uint32(len(utf16.Encode([]rune(label)))),
+				})
+				rich.Text += "\n" + label
+			}
+		}
+		if step.Text || len(utf16.Encode([]rune(rich.Text))) <= maxCaptionUnits {
+			if level == withButtons && rich.Text != "" {
+				keys = message.Buttons(append(row, DeliverySettings.Button(ctx.T("settings"), sub.ID)))
+			}
+			return rich, keys, nil
+		}
+		if !sub.Telegraph || entry.TelegraphURL == "" || settings.PreviewCharacters == 0 {
+			return message.TextSegment{}, nil, nil
+		}
+		settings.PreviewCharacters = 0
+	}
+}
+
+// deliverStep 执行当前投递步骤并保存回执与进度；只返回存储错误和无法自动恢复的发送错误。
+func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.Time, sub Subscription, destination Destination, delivery Delivery) error {
 	var entry Entry
 	if err := db.First(&entry, delivery.EntryID).Error; err != nil {
 		return err
@@ -204,61 +299,58 @@ func deliverStep(ctx context.Context, db *gorm.DB, settings Settings, now time.T
 		return finishDelivery(db, sub.ID, entry.ID, now)
 	}
 	step := steps[delivery.Position]
-	telegraph := entry.TelegraphURL
-	rich, caption, err := render(entry, source, sub, settings, telegraph)
-	if err != nil {
-		return err
-	}
-	if !step.Text && telegraph != "" && len(utf16.Encode([]rune(caption))) > maxCaptionUnits {
-		brief := settings
-		brief.PreviewCharacters = 0
-		_, caption, err = render(entry, source, sub, brief, telegraph)
-		if err != nil {
-			return err
-		}
-	}
 	if step.Text && delivery.CaptionSent {
 		return finishDelivery(db, sub.ID, entry.ID, now)
 	}
-	plain := caption
-	if len(utf16.Encode([]rune(caption))) > maxCaptionUnits || delivery.CaptionSent {
-		caption = ""
-	}
 	var chain message.Chain
 	if step.Text {
-		chain = message.Chain{rich}
-	} else {
-		for index, item := range step.Media {
-			source := message.MediaSource{HTTPSURL: item.URL}
-			mime := ""
-			if step.Local || item.Type == mediaAnimation || !strings.HasPrefix(item.URL, "https://") {
-				source, mime, err = upload(ctx, item, settings)
-				if err != nil {
-					return failMedia(db, delivery, steps, index, err)
-				}
+		chain = message.Chain{message.Text("")}
+	}
+	for index, item := range step.Media {
+		source := message.MediaSource{HTTPSURL: item.URL}
+		mime := ""
+		if step.Local || item.Type == mediaAnimation || !strings.HasPrefix(item.URL, "https://") {
+			var err error
+			source, mime, err = upload(ctx, item, settings)
+			if err != nil {
+				return failMedia(db, delivery, steps, index, err)
 			}
-			title := ""
-			if index == 0 {
-				title = caption
-			}
-			chain = append(chain, mediaSegment(item, source, mime, title))
 		}
+		chain = append(chain, mediaSegment(item, source, mime, step.AsFile))
+	}
+	level := noCaption
+	if !delivery.CaptionSent {
+		level = deliveryFormat(ctx, sub.Session, step, chain[0])
+	}
+	body, keys, err := deliveryBody(ctx, entry, source, sub, settings, step, level)
+	if err != nil {
+		return err
 	}
 	// 先记录未知状态，再触发平台副作用；进程中断时保留人工检查入口。
 	delivery.Unknown = true
 	if err = saveDelivery(db, &delivery); err != nil {
 		return err
 	}
-	result, sendErr := send.Send(ctx, sub.Session, chain, send.Options{KeepSegmentIndexes: true})
-	if (result == nil || result.Status == message.SendRejected) && errcode.Of(sendErr) == errcode.Unsupported && (step.Text || caption != "") {
-		// OneBot 11 等平台不接受富文本和媒体说明，改发纯文本；媒体去掉说明后，正文由末尾步骤发送。
-		if step.Text {
-			chain = message.Chain{message.Text(plain)}
-		} else {
-			chain = withoutCaptions(chain)
-			caption = ""
+	var result *message.SendResult
+	var sendErr error
+	for {
+		chain[0] = withCaption(chain[0], body)
+		outgoing := chain
+		if keys != nil {
+			outgoing = append(chain, keys)
 		}
-		result, sendErr = send.Send(ctx, sub.Session, chain, send.Options{KeepSegmentIndexes: true})
+		result, sendErr = send.Send(ctx, sub.Session, outgoing, send.Options{KeepSegmentIndexes: true})
+		if errcode.Of(sendErr) != errcode.Unsupported || (result != nil && result.Status != message.SendRejected) {
+			break
+		}
+		if body.Text == "" || (step.Text && level == plainBody) {
+			break
+		}
+		level++
+		body, keys, err = deliveryBody(ctx, entry, source, sub, settings, step, level)
+		if err != nil {
+			return errors.Join(sendErr, err)
+		}
 	}
 	if result == nil && rejectedBeforeSend(sendErr) {
 		result = &message.SendResult{Status: message.SendRejected}
@@ -271,9 +363,10 @@ func deliverStep(ctx context.Context, db *gorm.DB, settings Settings, now time.T
 		}
 		delivery.ReceiptsJSON = string(receipts)
 	}
+	interval := time.Duration(max(1, len(step.Media))) * SendInterval
 	if sendErr == nil && result != nil && result.Status == message.SendAccepted {
 		delivery.Position++
-		if !step.Text && caption != "" {
+		if !step.Text && body.Text != "" {
 			delivery.CaptionSent = true
 		}
 	} else {
@@ -281,17 +374,15 @@ func deliverStep(ctx context.Context, db *gorm.DB, settings Settings, now time.T
 			sendErr = fmt.Errorf("platform returned an incomplete send result")
 		}
 		delivery.LastError = sendErr.Error()
-		if delay, ok := retryDelay(sendErr); ok {
-			destination.NextSend = now.Add(delay)
-			return db.Transaction(func(tx *gorm.DB) error {
-				if e := saveDelivery(tx, &delivery); e != nil {
-					return e
-				}
-				return tx.Save(&destination).Error
-			})
-		} else if result == nil || result.Status == message.SendUnknown {
+		delay, limited := retryDelay(sendErr)
+		if result == nil || result.Status == message.SendUnknown {
 			delivery.Unknown = true
+		} else if limited && result.Status == message.SendRejected {
+			interval = delay
 		} else if !step.Text {
+			if limited {
+				interval = max(interval, delay)
+			}
 			// 相册逐项回执保留已接受片段，只拆分明确拒绝和未尝试的剩余媒体。
 			accepted := make(map[uint32]bool)
 			unknown := false
@@ -308,12 +399,23 @@ func deliverStep(ctx context.Context, db *gorm.DB, settings Settings, now time.T
 			if unknown {
 				delivery.Unknown = true
 			} else {
-				if accepted[0] && caption != "" {
+				if accepted[0] && body.Text != "" {
 					delivery.CaptionSent = true
 				}
 				var remaining []deliveryStep
-				for index, item := range step.Media {
+				media := step.Media
+				if len(media) > 1 && !step.Local && len(accepted) == 0 {
+					// 平台取不到链接时先整组上传，保留相册排版。
+					remaining = append(remaining, deliveryStep{Media: media, Local: true})
+					media = nil
+				}
+				for index, item := range media {
 					if accepted[uint32(index)] {
+						continue
+					}
+					_, photo := chain[index].(message.ImageSegment)
+					if len(step.Media) == 1 && photo && item.Type == mediaImage && result.Status == message.SendRejected && imageSizeError.MatchString(sendErr.Error()) {
+						remaining = append(remaining, deliveryStep{Media: step.Media, Local: true, AsFile: true})
 						continue
 					}
 					if len(step.Media) == 1 && step.Local {
@@ -333,12 +435,11 @@ func deliverStep(ctx context.Context, db *gorm.DB, settings Settings, now time.T
 			delivery.Unknown = true
 		}
 		slog.Warn("RSS delivery did not complete", "subscription_id", sub.ID, "entry_id", entry.ID, "error", sendErr)
+		if !delivery.Unknown {
+			sendErr = nil // 后续步骤会继续投递，不算任务失败。
+		}
 	}
-	weight := len(step.Media)
-	if weight == 0 {
-		weight = 1
-	}
-	destination.NextSend = now.Add(time.Duration(weight) * SendInterval)
+	destination.NextSend = now.Add(interval)
 	err = db.Transaction(func(tx *gorm.DB) error {
 		if e := saveDelivery(tx, &delivery); e != nil {
 			return e
@@ -351,7 +452,7 @@ func deliverStep(ctx context.Context, db *gorm.DB, settings Settings, now time.T
 // cover 仅视频有一次封面替代机会，替代图自身失败时跳过。
 func cover(item Media) Media {
 	if item.Type == mediaVideo {
-		return Media{URL: item.Poster, Type: mediaImage}
+		return Media{URL: item.Poster, Type: mediaImage, Cover: true}
 	}
 	return Media{}
 }
@@ -369,24 +470,26 @@ func replaceStep(delivery *Delivery, steps, remaining []deliveryStep) error {
 	return err
 }
 
-// failMedia 拆分相册，避免重新下载已明确失败的视频。
+// failMedia 用封面替换失败的视频，其余失败项移出相册单独重试一次。
 func failMedia(db *gorm.DB, delivery Delivery, steps []deliveryStep, failed int, cause error) error {
 	delivery.LastError = cause.Error()
-	var singles []deliveryStep
 	media := steps[delivery.Position].Media
-	for i, item := range media {
-		if i == failed && (item.Type == mediaVideo || len(media) == 1) {
-			item = cover(item)
-			if item.URL == "" {
-				continue
-			}
+	item := media[failed]
+	var remaining []deliveryStep
+	if poster := cover(item); poster.URL != "" {
+		media[failed] = poster
+		remaining = append(remaining, deliveryStep{Media: media, Local: true})
+	} else if len(media) > 1 {
+		remaining = append(remaining, deliveryStep{Media: slices.Delete(media, failed, failed+1), Local: true})
+		if item.Type != mediaVideo {
+			remaining = append(remaining, deliveryStep{Media: []Media{item}, Local: true})
 		}
-		singles = append(singles, deliveryStep{Media: []Media{item}, Local: true})
 	}
-	if err := replaceStep(&delivery, steps, singles); err != nil {
+	if err := replaceStep(&delivery, steps, remaining); err != nil {
 		return errors.Join(cause, err)
 	}
-	return errors.Join(fmt.Errorf("prepare RSS media: %w", cause), saveDelivery(db, &delivery))
+	slog.Warn("RSS media was not ready", "subscription_id", delivery.SubscriptionID, "entry_id", delivery.EntryID, "error", cause)
+	return saveDelivery(db, &delivery)
 }
 
 // finishDelivery 在事务中推进订阅游标和下次投递时间，并删除已完成进度。

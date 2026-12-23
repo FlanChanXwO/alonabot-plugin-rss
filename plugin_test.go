@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/AlonaBot/AlonaBot/plugintest"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
 // TestRSSCommands 通过公开 New、真实 Core、受管 SQLite 和测试 Adapter 验证订阅到 GIF 投递。
@@ -36,7 +37,7 @@ func TestRSSCommands(t *testing.T) {
 		w.Header().Set("Content-Type", "application/rss+xml")
 		extra := ""
 		if updated.Load() {
-			extra = fmt.Sprintf("<item><guid>new</guid><title>New article</title><link>https://example.com/new</link><description><![CDATA[<p>Article preview</p><img src=\"%[1]s/animation?url=art.gif\"><img src=\"%[1]s/photo?url=a.jpg\"><img src=\"%[1]s/photo?url=b.jpg\">]]></description></item>", server.URL)
+			extra = fmt.Sprintf("<item><guid>new</guid><title>New article</title><link>https://example.com/new</link><description><![CDATA[<p>New article</p><p>Article preview</p><img src=\"%[1]s/animation?url=art.gif\"><img src=\"%[1]s/photo?url=a.jpg\"><img src=\"%[1]s/photo?url=b.jpg\">]]></description></item>", server.URL)
 		}
 		_, _ = fmt.Fprintf(w, "<rss version=\"2.0\"><channel><title>Test feed</title><link>https://example.com</link><description>RSS integration</description>%s<item><guid>baseline</guid><title>Old article</title><link>https://example.com/old</link></item></channel></rss>", extra)
 	}))
@@ -89,8 +90,18 @@ func TestRSSCommands(t *testing.T) {
 	if len(sends) != 1 {
 		t.Fatalf("delivery sends: %+v", sends)
 	}
-	if !strings.Contains(fmt.Sprint(sends[0].Chain), "New article") {
-		t.Fatalf("missing article caption: %+v", sends[0])
+	imagePart, ok := sends[0].Chain[0].(message.ImageSegment)
+	entities := imagePart.CaptionEntities
+	if !ok || imagePart.Caption != "Test feed\nNew article\nArticle preview\n#news #updates" || len(entities) != 3 || entities[0].Type != message.EntityBold || entities[1].URL != "https://example.com/new" || entities[2].Type != message.EntityExpandableBlockquote || len(sends[0].Chain) != 2 {
+		t.Fatalf("rich GIF caption: %+v", sends[0].Chain)
+	}
+	keys := sends[0].Chain[1].(message.ButtonsSegment).Rows[0]
+	if len(keys) != 2 || keys[0].URL != entities[1].URL {
+		t.Fatalf("delivery buttons: %+v", keys)
+	}
+	panel := h.Click(user, sends[0], "rss.delivery_settings")
+	if len(panel.Sends) != 1 || panel.Sends[0].Op != "send" || !strings.Contains(panel.Sends[0].Text(), "Test feed") {
+		t.Fatalf("delivery settings: %+v", panel)
 	}
 	if len(sends[0].Media) != 1 || sends[0].Media[0].MIME != "image/gif" || string(sends[0].Media[0].Data) != string(gif) {
 		t.Fatalf("GIF upload: %+v", sends[0].Media)

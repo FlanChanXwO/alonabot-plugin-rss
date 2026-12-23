@@ -25,6 +25,7 @@ type Media struct {
 	Type   string
 	Poster string `json:",omitempty"`
 	Probe  bool   `json:",omitempty"`
+	Cover  bool   `json:",omitempty"` // 代替无法发送的视频，说明中注明。
 }
 
 // mediaType 根据 MIME、扩展名和 GIF 参数判定媒体类别，未知时保留调用方类别。

@@ -4,6 +4,11 @@
     "description": "Default refresh interval in minutes",
     "default": 10
   },
+  "max_media_mb": {
+    "type": "int",
+    "description": "Download limit per media item in MiB. Telegram's hosted Bot API accepts uploads up to 50 MB. Raise this only for a self-hosted Bot API server. Core allows up to 100 MiB per item.",
+    "default": 48
+  },
   "preview_characters": {
     "type": "int",
     "description": "Article preview characters; zero disables previews",
