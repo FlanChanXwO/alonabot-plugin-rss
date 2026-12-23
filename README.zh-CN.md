@@ -14,7 +14,7 @@
 
 ## 安装
 
-从源码构建的插件仅支持**组件协议 3.0**。请用 `go.mod` 锁定的 SDK 构建 CLI，并成套升级 Core 和全部组件，不能混用协议 2 的包。
+从源码构建的插件需要 AlonaBot 0.7.0 或更高版本，使用**组件协议 3.0**。请用 `go.mod` 锁定的 SDK 构建 CLI，并成套升级 Core 和全部组件，不能混用协议 2 的包。
 
 按 Core 所在系统和架构[构建安装包](docs/agent/releasing.md)，然后运行 `alonabot plugin install <安装包路径> --yes`。从 Core v0.5.0 开发版升级前，先看[迁移步骤](docs/agent/usage.md#从-core-v050-开发版升级)。
 

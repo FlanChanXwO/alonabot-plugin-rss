@@ -18,6 +18,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/adapter/format"
 	"github.com/AlonaBot/AlonaBot/sdk/button"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
@@ -190,7 +191,7 @@ func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 }
 
 // DeliverySettings 只携带订阅编号，目标由点击所在的会话确定。
-var DeliverySettings = button.Button[uint]("rss.delivery_settings")
+var DeliverySettings = button.New[uint]("rss.delivery_settings")
 
 var imageSizeError = regexp.MustCompile(`(?i)PHOTO_INVALID_DIMENSIONS|PHOTO_TOO_BIG|FILE_TOO_BIG|request entity too large|(?:file|photo|image) (?:is )?too (?:big|large)`)
 
@@ -204,7 +205,7 @@ const (
 )
 
 // telegramHTML 对应 Telegram Adapter 公开的 telegram.html 格式，能承载折叠引用和富文本媒体说明。
-var telegramHTML = message.Define[htmlPayload](telegram).Name("html")
+var telegramHTML = format.Define[htmlPayload](telegram).Name("html")
 
 type htmlPayload struct {
 	Text string `json:"text"`
@@ -367,7 +368,7 @@ func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.
 	var result *message.SendResult
 	var sendErr error
 	for {
-		result, sendErr = send.Send(ctx, sub.Session, composeDelivery(chain, body, keys), send.Options{KeepSegmentIndexes: true})
+		result, sendErr = send.To(ctx, sub.Session, composeDelivery(chain, body, keys), send.Options{KeepSegmentIndexes: true})
 		if errcode.Of(sendErr) != errcode.Unsupported || (result != nil && result.Status != message.SendRejected) {
 			break
 		}
