@@ -16,7 +16,8 @@
   },
   "message_format": {
     "type": "string",
-    "description": "Template format: html or markdown",
+    "description": "Template format",
+    "options": ["html", "markdown"],
     "default": "html"
   },
   "user_agent": {
