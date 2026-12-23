@@ -1,6 +1,9 @@
 package handler
 
 import (
+	"context"
+	"errors"
+
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
 )
@@ -22,11 +25,19 @@ func Subscribe(c *sdk.CommandContext, in commandInput) error {
 	}
 	row, duplicate, err := subscription.Subscribe(c, target, args[0], subscription.Configure(c.Config()))
 	if err != nil {
-		return failed(c, err)
+		return c.Reply(c.T("error", "error", subscriptionError(c, err)))
 	}
 	key := "subscribed"
 	if duplicate {
 		key = "duplicate"
 	}
 	return c.Reply(c.T(key, "id", row.ID, "title", row.Source.Title))
+}
+
+// subscriptionError 为单次订阅和批量导入提供相同的超时提示。
+func subscriptionError(c replyContext, err error) string {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return c.T("feed_timeout")
+	}
+	return err.Error()
 }

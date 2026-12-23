@@ -27,7 +27,8 @@
     "import_result": "Imported: {success}; failed: {failed}.",
     "last_fetch": "Last successful fetch",
     "delivery_unknown": "Delivery result is unresolved. Inspect the destination before changing or recreating this subscription.",
-    "version": "RSS 0.1.0",
+    "version": "RSS {version}",
+    "feed_timeout": "The feed did not respond in time. Please try again later.",
     "pong": "pong",
     "help": "RSS commands\n/sub <URL> — subscribe\n/unsub [ID or URL] — unsubscribe\n/list — subscriptions\n/set [ID] — settings\n/check — source and delivery status\n/setfeedtag <ID> [tags...] — set or clear tags\n/setinterval <minutes> <IDs...> — refresh interval\n/activeall — resume all\n/pauseall — pause all\n/unsuball — unsubscribe all with confirmation\n/import — import OPML\n/export — export OPML\nAdd a numeric channel ID (-100…) to manage a channel. Topics have independent subscriptions."
   }

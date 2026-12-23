@@ -19,11 +19,12 @@ var projectFiles embed.FS
 
 // New 创建独立 RSS 插件并注册命令、设置按钮和刷新投递任务。
 func New() *sdk.Plugin {
-	p := sdk.NewPlugin(component.FromFS(projectFiles))
+	metadata := component.FromFS(projectFiles)
+	p := sdk.NewPlugin(metadata)
 	gormdb.Migrate(p, subscription.Migrate)
 	p.OnReady(func(context.Context) error { return subscription.Configure(p.Config()).Validate() })
 
-	handler.Register(p)
+	handler.Register(p, metadata.Version)
 	button.Register(p)
 	handler.RegisterDocuments(p)
 	task.Register(p)
