@@ -30,12 +30,5 @@ func Settings(c *sdk.CommandContext, in commandInput) error {
 		}
 		return buttons(c, button.SendSettings(c, row))
 	}
-	rows, err := subscription.List(c, target)
-	if err != nil {
-		return failed(c, err)
-	}
-	if len(rows) == 0 {
-		return c.Reply(c.T("empty"))
-	}
-	return buttons(c, c.Reply(c.T("select_feed"), button.Selection(target, rows, false)))
+	return buttons(c, button.SendList(c, target, button.ChooseFeed))
 }

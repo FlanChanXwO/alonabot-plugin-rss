@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/button"
 	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
 )
 
@@ -27,11 +28,10 @@ func Subscribe(c *sdk.CommandContext, in commandInput) error {
 	if err != nil {
 		return c.Reply(c.T("error", "error", subscriptionError(c, err)))
 	}
-	key := "subscribed"
 	if duplicate {
-		key = "duplicate"
+		return c.Reply(c.T("duplicate", "id", row.ID, "title", row.Source.Title))
 	}
-	return c.Reply(c.T(key, "id", row.ID, "title", row.Source.Title))
+	return button.SendSubscribed(c, target, row)
 }
 
 // subscriptionError 为单次订阅和批量导入提供相同的超时提示。

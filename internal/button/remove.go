@@ -4,9 +4,26 @@ import (
 	"strconv"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	sdkbutton "github.com/AlonaBot/AlonaBot/sdk/button"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
 )
+
+var confirmRemoveAction = sdkbutton.Button[Value]("rss.confirm_remove")
+
+// confirmRemove 让旧退订按钮也先经过确认，取消时回到发起操作的页面。
+func confirmRemove(c *sdk.ButtonContext, value Value) error {
+	row, err := authorize(c, value)
+	if err != nil {
+		return failure(c, err)
+	}
+	back := SelectAction
+	if value.Mode == ChooseRemoval {
+		back = pageAction
+	}
+	_, err = c.Edit(c.Event().Ref(), message.Chain{message.Text(c.T("confirm_remove", "id", row.ID, "title", row.Source.Title)), message.Buttons([]message.Button{confirmRemoveAction.Button(c.T("confirm"), value), back.Button(c.T("cancel"), value)})})
+	return err
+}
 
 // Remove 删除已授权的订阅。
 func Remove(c *sdk.ButtonContext, value Value) error {

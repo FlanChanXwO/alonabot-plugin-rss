@@ -2,7 +2,7 @@ package handler
 
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
+	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/button"
 )
 
 // List 展示当前目标的订阅。
@@ -17,9 +17,5 @@ func List(c *sdk.CommandContext, in commandInput) error {
 	if err != nil {
 		return failed(c, err)
 	}
-	rows, err := subscription.List(c, target)
-	if err != nil {
-		return failed(c, err)
-	}
-	return c.Reply(listText(c, rows))
+	return buttons(c, button.SendList(c, target, button.ListFeeds))
 }

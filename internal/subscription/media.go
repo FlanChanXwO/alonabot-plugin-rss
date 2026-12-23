@@ -1,12 +1,13 @@
 package subscription
 
 import (
-	"github.com/mmcdole/gofeed"
-	extensions "github.com/mmcdole/gofeed/extensions"
-	"golang.org/x/net/html"
 	"net/url"
 	"path"
 	"strings"
+
+	"github.com/mmcdole/gofeed"
+	extensions "github.com/mmcdole/gofeed/extensions"
+	"golang.org/x/net/html"
 )
 
 const maxEntryMedia = 40 // 沿用 flowerss 每条目最多四十个媒体地址的行为。
@@ -20,8 +21,10 @@ const (
 
 // Media 保存源中的原始媒体地址与展示类型。
 type Media struct {
-	URL  string
-	Type string
+	URL    string
+	Type   string
+	Poster string `json:",omitempty"`
+	Probe  bool   `json:",omitempty"`
 }
 
 // mediaType 根据 MIME、扩展名和 GIF 参数判定媒体类别，未知时保留调用方类别。
@@ -78,28 +81,37 @@ func ExtractMedia(item *gofeed.Item) []Media {
 	result := make([]Media, 0)
 	seen := make(map[string]bool)
 	base, _ := url.Parse(item.Link)
-	add := func(raw, mime, fallback string) {
-		if len(result) >= maxEntryMedia || raw == "" {
-			return
+	resolve := func(raw string) string {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			return ""
 		}
-		parsed, err := url.Parse(strings.TrimSpace(raw))
+		parsed, err := url.Parse(raw)
 		if err != nil {
-			return
+			return ""
 		}
 		if base != nil {
 			parsed = base.ResolveReference(parsed)
 		}
 		if (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil {
-			return
+			return ""
 		}
 		parsed.Fragment = ""
-		raw = parsed.String()
-		typ := mediaType(raw, mime, fallback)
-		if typ == "" || seen[raw] {
+		return parsed.String()
+	}
+	add := func(raw, mime, fallback, poster string) {
+		raw = resolve(raw)
+		if len(result) >= maxEntryMedia || raw == "" || seen[raw] {
 			return
 		}
+		typ := mediaType(raw, mime, "")
+		// img 只能说明是图片，无法区分静态图和 GIF。
+		probe := typ == "" && (fallback == mediaImage || fallback == "")
+		if typ == "" {
+			typ = fallback
+		}
 		seen[raw] = true
-		result = append(result, Media{URL: raw, Type: typ})
+		result = append(result, Media{URL: raw, Type: typ, Poster: resolve(poster), Probe: probe})
 	}
 	for _, body := range []string{item.Content, item.Description} {
 		document, err := html.Parse(strings.NewReader(body))
@@ -113,15 +125,15 @@ func ExtractMedia(item *gofeed.Item) []Media {
 				switch node.Data {
 				case "video":
 					next = mediaVideo
-					add(mediaURL(node), attribute(node, "type"), next)
+					add(mediaURL(node), attribute(node, "type"), next, attribute(node, "poster"))
 				case "audio":
 					next = mediaAudio
-					add(mediaURL(node), attribute(node, "type"), next)
+					add(mediaURL(node), attribute(node, "type"), next, "")
 				case "source":
-					add(mediaURL(node), attribute(node, "type"), parent)
+					add(mediaURL(node), attribute(node, "type"), parent, attribute(node.Parent, "poster"))
 				case "img":
 					if parent != mediaVideo && parent != mediaAudio {
-						add(mediaURL(node), attribute(node, "type"), mediaImage)
+						add(mediaURL(node), attribute(node, "type"), mediaImage, "")
 					}
 				}
 			}
@@ -148,7 +160,10 @@ func ExtractMedia(item *gofeed.Item) []Media {
 					case "audio":
 						fallback = mediaAudio
 					}
-					add(extension.Attrs["url"], extension.Attrs["type"], fallback)
+					// 扩展中还包含作者主页等普通链接，只有媒体节点可在类型缺失时探测。
+					if fallback != "" || strings.EqualFold(extension.Name, "content") || mediaType(extension.Attrs["url"], extension.Attrs["type"], "") != "" {
+						add(extension.Attrs["url"], extension.Attrs["type"], fallback, "")
+					}
 				}
 				visitExtensions(extension.Children)
 			}
@@ -158,15 +173,15 @@ func ExtractMedia(item *gofeed.Item) []Media {
 		visitExtensions(namespace)
 	}
 	for _, enclosure := range item.Enclosures {
-		add(enclosure.URL, enclosure.Type, "")
+		add(enclosure.URL, enclosure.Type, "", "")
 	}
 	if len(result) == 0 {
 		for _, thumbnail := range thumbnails {
-			add(thumbnail, "", mediaImage)
+			add(thumbnail, "", mediaImage, "")
 		}
 	}
 	if len(result) == 0 && item.Image != nil {
-		add(item.Image.URL, "", mediaImage)
+		add(item.Image.URL, "", mediaImage, "")
 	}
 	return result
 }

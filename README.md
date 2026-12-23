@@ -22,9 +22,13 @@ Source builds require **component protocol 3.0**. Build the CLI from the SDK pin
 
 | Command | Example | Result |
 | --- | --- | --- |
-| Subscribe | `/sub https://example.com/feed.xml` | Fetch a feed and return its subscription ID |
-| Inspect | `/list`, `/check` | List subscriptions or inspect fetch and delivery status |
-| Configure | `/set 1` | Open buttons for subscription 1; omit the ID to choose a feed |
+| Subscribe | `/sub https://example.com/feed.xml` | Get a linked title, subscription ID, Settings and Unsubscribe buttons |
+| Inspect | `/list`, `/check` | Browse eight feeds per page or inspect fetch and delivery status |
+| Configure | `/set 1` | Pause or resume delivery, toggle Telegraph, change the interval or set tags |
 | Change interval | `/setinterval 15 1` | Set subscription 1's interval to 15 minutes |
+
+Choose a feed in `/list` or `/set` to open its settings. ▶️ means active and ⏸️ means paused. After selecting **Set tags**, send up to three space-separated tags within 60 seconds, or clear or cancel. Use `/unsub` to select and confirm, or `/unsub 1` to remove subscription 1 immediately. On platforms without buttons, `/list` shows every feed in one text list. Plain text includes the source URL.
+
+For proxy URLs with no clear media type, RSS checks the response headers and the beginning of the file. GIFs upload separately. If a video exceeds 48 MiB during download, fails to download or is ultimately rejected, RSS tries its poster once when available.
 
 Group and channel management requires administrator permission. See the [usage guide (Chinese)](docs/agent/usage.md) for permissions, OPML, configuration and delivery recovery, or the [development guide (Chinese)](docs/agent/development.md) to run from source.

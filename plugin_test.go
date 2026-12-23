@@ -3,6 +3,8 @@ package plugin
 import (
 	"encoding/base64"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,6 +21,13 @@ func TestRSSCommands(t *testing.T) {
 	var server *httptest.Server
 	gif, _ := base64.StdEncoding.DecodeString("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/photo" {
+			w.Header().Set("Content-Type", "image/jpeg")
+			if err := jpeg.Encode(w, image.NewGray(image.Rect(0, 0, 1, 1)), nil); err != nil {
+				t.Error(err)
+			}
+			return
+		}
 		if r.URL.Path == "/animation" {
 			w.Header().Set("Content-Type", "image/gif")
 			_, _ = w.Write(gif)
@@ -27,7 +36,7 @@ func TestRSSCommands(t *testing.T) {
 		w.Header().Set("Content-Type", "application/rss+xml")
 		extra := ""
 		if updated.Load() {
-			extra = fmt.Sprintf("<item><guid>new</guid><title>New article</title><link>https://example.com/new</link><description><![CDATA[<p>Article preview</p><img src=\"%s/animation\">]]></description></item>", server.URL)
+			extra = fmt.Sprintf("<item><guid>new</guid><title>New article</title><link>https://example.com/new</link><description><![CDATA[<p>Article preview</p><img src=\"%[1]s/animation?url=art.gif\"><img src=\"%[1]s/photo?url=a.jpg\"><img src=\"%[1]s/photo?url=b.jpg\">]]></description></item>", server.URL)
 		}
 		_, _ = fmt.Fprintf(w, "<rss version=\"2.0\"><channel><title>Test feed</title><link>https://example.com</link><description>RSS integration</description>%s<item><guid>baseline</guid><title>Old article</title><link>https://example.com/old</link></item></channel></rss>", extra)
 	}))
@@ -83,12 +92,17 @@ func TestRSSCommands(t *testing.T) {
 	if !strings.Contains(fmt.Sprint(sends[0].Chain), "New article") {
 		t.Fatalf("missing article caption: %+v", sends[0])
 	}
-	if len(sends[0].Media) != 1 || string(sends[0].Media[0].Data) != string(gif) {
+	if len(sends[0].Media) != 1 || sends[0].Media[0].MIME != "image/gif" || string(sends[0].Media[0].Data) != string(gif) {
 		t.Fatalf("GIF upload: %+v", sends[0].Media)
 	}
 	h.Trigger(p, "rss.deliver")
 	if repeated := h.TakeBackgroundSends(); len(repeated) != 0 {
 		t.Fatalf("duplicate delivery: %+v", repeated)
+	}
+	clock.Advance(4 * time.Second)
+	album, err := h.WaitBackgroundSends(t.Context(), 1)
+	if err != nil || len(album) != 1 || len(album[0].Media) != 2 || album[0].Media[0].MIME != "image/jpeg" || album[0].Media[1].MIME != "image/jpeg" {
+		t.Fatalf("JPEG album: %+v, %v", album, err)
 	}
 	exported := h.Text(chat, user, "/export")
 	if len(exported.Sends) != 1 || len(exported.Sends[0].Media) != 1 || !strings.Contains(string(exported.Sends[0].Media[0].Data), server.URL) {

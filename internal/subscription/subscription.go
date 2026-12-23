@@ -2,12 +2,15 @@ package subscription
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // Listing 连接订阅与源的展示内容。
@@ -206,9 +209,23 @@ func SetPaused(ctx context.Context, target Target, id uint, paused bool) error {
 	})
 }
 
-// SetTags 保存订阅标签。
-func SetTags(ctx context.Context, target Target, id uint, tags string) error {
-	return Change(ctx, target, id, func(s *Subscription) { s.Tags = tags })
+// ErrTooManyTags 供命令与标签输入提示各自的用法。
+var ErrTooManyTags = errors.New("at most three tags are allowed")
+
+// SetTags 统一处理命令和对话输入，空列表清除标签。
+func SetTags(ctx context.Context, target Target, id uint, fields []string) error {
+	if len(fields) > 3 {
+		return ErrTooManyTags
+	}
+	tags := make([]string, 0, len(fields))
+	for _, tag := range fields {
+		tag = strings.TrimPrefix(tag, "#")
+		if tag == "" {
+			return fmt.Errorf("tag must not be empty")
+		}
+		tags = append(tags, "#"+tag)
+	}
+	return Change(ctx, target, id, func(s *Subscription) { s.Tags = strings.Join(tags, " ") })
 }
 
 // SetInterval 修改投递间隔，并使下一轮重新计算源抓取时机。

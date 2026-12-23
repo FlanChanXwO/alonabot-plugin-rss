@@ -6,10 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf16"
 
@@ -30,6 +34,33 @@ type deliveryStep struct {
 }
 
 var retryAfterPattern = regexp.MustCompile(`retry_after=(\d+) seconds`)
+
+// probeMedia 仅在创建步骤时辨认未知类型，按原下标写回以保留相册顺序。
+func probeMedia(ctx context.Context, settings Settings, entryID uint, items []Media) []Media {
+	var wg sync.WaitGroup
+	for i := range items {
+		item := &items[i]
+		if !item.Probe {
+			continue
+		}
+		item.Probe = false
+		wg.Go(func() {
+			prefix, header, err := readMedia(ctx, item.URL, settings, true)
+			if err != nil {
+				var requestErr *url.Error
+				if errors.As(err, &requestErr) {
+					err = requestErr.Err
+				}
+				slog.Warn("RSS media probe failed", "entry_id", entryID, "media_index", i, "error", err)
+				return
+			}
+			item.Type = mediaType("", http.DetectContentType(prefix), mediaType("", header, item.Type))
+		})
+	}
+	wg.Wait()
+	// 没有标签推断且探测无结果的 enclosure 沿用原来的跳过行为。
+	return slices.DeleteFunc(items, func(item Media) bool { return item.Type == "" })
+}
 
 // stepsFor 按源顺序分组可合并媒体，并在末尾追加正文步骤。
 func stepsFor(media []Media) []deliveryStep {
@@ -135,6 +166,7 @@ func Deliver(ctx context.Context, settings Settings, now time.Time) error {
 			if len(media) > maxAlbumMedia && sub.Telegraph && next.TelegraphURL != "" {
 				media = nil
 			}
+			media = probeMedia(ctx, settings, next.ID, media)
 			delivery.EntryID = next.ID
 			delivery.StepsJSON, err = encodeSteps(stepsFor(media))
 			if err != nil {
@@ -202,7 +234,7 @@ func deliverStep(ctx context.Context, db *gorm.DB, settings Settings, now time.T
 			if step.Local || item.Type == mediaAnimation || !strings.HasPrefix(item.URL, "https://") {
 				source, mime, err = upload(ctx, item, settings)
 				if err != nil {
-					return failMedia(db, delivery, steps, step, err)
+					return failMedia(db, delivery, steps, index, err)
 				}
 			}
 			title := ""
@@ -279,20 +311,21 @@ func deliverStep(ctx context.Context, db *gorm.DB, settings Settings, now time.T
 				if accepted[0] && caption != "" {
 					delivery.CaptionSent = true
 				}
-				remaining := make([]deliveryStep, 0)
+				var remaining []deliveryStep
 				for index, item := range step.Media {
-					if !accepted[uint32(index)] {
-						remaining = append(remaining, deliveryStep{Media: []Media{item}, Local: true})
+					if accepted[uint32(index)] {
+						continue
 					}
+					if len(step.Media) == 1 && step.Local {
+						item = cover(item)
+						if item.URL == "" {
+							continue
+						}
+					}
+					remaining = append(remaining, deliveryStep{Media: []Media{item}, Local: true})
 				}
-				if len(step.Media) == 1 && step.Local {
-					delivery.Position++
-				} else {
-					steps = append(append(steps[:delivery.Position:delivery.Position], remaining...), steps[delivery.Position+1:]...)
-					delivery.StepsJSON, err = encodeSteps(steps)
-					if err != nil {
-						return err
-					}
+				if err = replaceStep(&delivery, steps, remaining); err != nil {
+					return errors.Join(sendErr, err)
 				}
 			}
 		} else {
@@ -315,22 +348,43 @@ func deliverStep(ctx context.Context, db *gorm.DB, settings Settings, now time.T
 	return errors.Join(err, sendErr)
 }
 
-// failMedia 记录媒体准备失败，将相册拆为单项或跳过失败单项后保存进度。
-func failMedia(db *gorm.DB, delivery Delivery, steps []deliveryStep, step deliveryStep, cause error) error {
-	delivery.LastError = cause.Error()
-	if len(step.Media) > 1 {
-		singles := make([]deliveryStep, 0, len(step.Media))
-		for _, item := range step.Media {
-			singles = append(singles, deliveryStep{Media: []Media{item}, Local: true})
-		}
-		steps = append(append(steps[:delivery.Position:delivery.Position], singles...), steps[delivery.Position+1:]...)
-		var err error
-		delivery.StepsJSON, err = encodeSteps(steps)
-		if err != nil {
-			return errors.Join(cause, err)
-		}
-	} else {
+// cover 仅视频有一次封面替代机会，替代图自身失败时跳过。
+func cover(item Media) Media {
+	if item.Type == mediaVideo {
+		return Media{URL: item.Poster, Type: mediaImage}
+	}
+	return Media{}
+}
+
+// replaceStep 保留前后步骤；当前项没有剩余媒体时直接推进。
+func replaceStep(delivery *Delivery, steps, remaining []deliveryStep) error {
+	if len(remaining) == 0 {
 		delivery.Position++
+		return nil
+	}
+	pos := delivery.Position
+	steps = append(append(steps[:pos:pos], remaining...), steps[pos+1:]...)
+	var err error
+	delivery.StepsJSON, err = encodeSteps(steps)
+	return err
+}
+
+// failMedia 拆分相册，避免重新下载已明确失败的视频。
+func failMedia(db *gorm.DB, delivery Delivery, steps []deliveryStep, failed int, cause error) error {
+	delivery.LastError = cause.Error()
+	var singles []deliveryStep
+	media := steps[delivery.Position].Media
+	for i, item := range media {
+		if i == failed && (item.Type == mediaVideo || len(media) == 1) {
+			item = cover(item)
+			if item.URL == "" {
+				continue
+			}
+		}
+		singles = append(singles, deliveryStep{Media: []Media{item}, Local: true})
+	}
+	if err := replaceStep(&delivery, steps, singles); err != nil {
+		return errors.Join(cause, err)
 	}
 	return errors.Join(fmt.Errorf("prepare RSS media: %w", cause), saveDelivery(db, &delivery))
 }

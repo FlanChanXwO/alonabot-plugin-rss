@@ -8,5 +8,5 @@ func SelectFeed(c *sdk.ButtonContext, value Value) error {
 	if err != nil {
 		return failure(c, err)
 	}
-	return editSettings(c, row)
+	return editSettings(c, c.Event().Ref(), row, value)
 }
