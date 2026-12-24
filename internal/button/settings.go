@@ -25,25 +25,25 @@ type Value struct {
 }
 
 // SelectAction 打开某一订阅的设置。
-var SelectAction = sdkbutton.Button[Value]("rss.select")
+var SelectAction = sdkbutton.New[Value]("rss.select")
 
 // PauseAction 切换订阅暂停状态。
-var PauseAction = sdkbutton.Button[Value]("rss.pause")
+var PauseAction = sdkbutton.New[Value]("rss.pause")
 
 // TelegraphAction 切换阅读页开关。
-var TelegraphAction = sdkbutton.Button[Value]("rss.telegraph")
+var TelegraphAction = sdkbutton.New[Value]("rss.telegraph")
 
 // TagAction 等待用户输入标签。
-var TagAction = sdkbutton.Button[Value]("rss.tag")
+var TagAction = sdkbutton.New[Value]("rss.tag")
 
 // RemoveAction 请求退订确认。
-var RemoveAction = sdkbutton.Button[Value]("rss.remove")
+var RemoveAction = sdkbutton.New[Value]("rss.remove")
 
 // ClearAction 确认清空目标的订阅。
-var ClearAction = sdkbutton.Button[Value]("rss.clear")
+var ClearAction = sdkbutton.New[Value]("rss.clear")
 
 // CancelAction 取消清空操作。
-var CancelAction = sdkbutton.Button[Value]("rss.cancel")
+var CancelAction = sdkbutton.New[Value]("rss.cancel")
 
 type translator interface{ T(string, ...any) string }
 

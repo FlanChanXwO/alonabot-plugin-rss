@@ -9,7 +9,7 @@ import (
 	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
 )
 
-var confirmRemoveAction = sdkbutton.Button[Value]("rss.confirm_remove")
+var confirmRemoveAction = sdkbutton.New[Value]("rss.confirm_remove")
 
 // confirmRemove 让旧退订按钮也先经过确认，取消时回到发起操作的页面。
 func confirmRemove(c *sdk.ButtonContext, value Value) error {

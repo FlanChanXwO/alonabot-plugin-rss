@@ -7,7 +7,7 @@ import (
 	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
 )
 
-var intervalAction = sdkbutton.Button[Value]("rss.interval")
+var intervalAction = sdkbutton.New[Value]("rss.interval")
 
 // interval 未携带分钟数时展示选项，选择后返回原面板。
 func interval(c *sdk.ButtonContext, value Value) error {

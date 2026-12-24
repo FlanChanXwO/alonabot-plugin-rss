@@ -37,7 +37,7 @@ var (
 // Invocation 提供命令、事件和延续共有的权限与目标入口。
 type Invocation interface {
 	context.Context
-	action.Caller
+	adapter.Caller
 	Session() string
 	Instance() string
 	Event() *message.Event
@@ -54,7 +54,7 @@ func ResolveTarget(c Invocation, channel string) (Target, error) {
 	}
 	target := Target{Instance: c.Instance(), Session: c.Session()}
 	if channel == "" {
-		if !c.IsPrivate() && !c.Has(permission.ChatAdmin) && !c.Has(permission.PermissionName(telegramChatAdmin)) && !c.Has(permission.Admin) {
+		if !c.IsPrivate() && !c.Has(permission.ChatAdmin.Or(permission.Named(telegramChatAdmin), permission.Admin)) {
 			return Target{}, fmt.Errorf("chat administrator permission required")
 		}
 		return target, nil

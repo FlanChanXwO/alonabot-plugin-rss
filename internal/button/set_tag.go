@@ -12,8 +12,8 @@ import (
 	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
 )
 
-var clearTagAction = sdkbutton.Button[Value]("rss.clear_tag")
-var cancelTagAction = sdkbutton.Button[Value]("rss.cancel_tag")
+var clearTagAction = sdkbutton.New[Value]("rss.clear_tag")
+var cancelTagAction = sdkbutton.New[Value]("rss.cancel_tag")
 
 // tagPrompts 按原消息保存退出信号。Core 的 Wait 只消费消息，收不到取消按钮。
 type tagPrompts struct{ pending sync.Map }

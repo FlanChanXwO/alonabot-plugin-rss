@@ -14,6 +14,7 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/plugintest"
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/adapter/format"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
@@ -137,7 +138,7 @@ func TestTelegramDelivery(t *testing.T) {
 	type payload struct {
 		Text string `json:"text"`
 	}
-	html := message.Define[payload](adapter.Namespace("telegram")).Name("html")
+	html := format.Define[payload](adapter.Namespace("telegram")).Name("html")
 	p := New()
 	h := plugintest.New(t).Adapter("telegram", html.Directions(false, true)).Plugin(p).
 		Config(p, `{"refresh_minutes":1}`).WithClock(plugintest.NewClock(time.Now().Add(time.Hour))).Start()

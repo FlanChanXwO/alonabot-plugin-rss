@@ -21,7 +21,7 @@ const (
 )
 const pageSize = 8
 
-var pageAction = sdkbutton.Button[Value]("rss.page")
+var pageAction = sdkbutton.New[Value]("rss.page")
 
 // feedList 生成当前页，订阅被删除后回到仍然存在的最后一页。
 func feedList(c translator, rows []subscription.Listing, value Value) view {
