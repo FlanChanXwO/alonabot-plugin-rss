@@ -1,6 +1,6 @@
 # 开发 RSS 插件
 
-使用 asdf 管理的 Go 1.27.3 或兼容版本。入口与依赖边见 [ARCHITECTURE.md](../../ARCHITECTURE.md)。工程身份已完成模板重命名。
+使用 asdf 管理的 Go 1.27.5 或兼容版本。入口与依赖边见 [ARCHITECTURE.md](../../ARCHITECTURE.md)。工程身份已完成模板重命名。
 
 ## 克隆与共享技能
 

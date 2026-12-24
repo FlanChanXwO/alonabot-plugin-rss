@@ -16,7 +16,7 @@
 | /activeall、/pauseall | 恢复、暂停当前目标的全部订阅 |
 | /unsuball | 确认后清空，提供取消按钮 |
 | /import、/export | OPML 导入指引、导出文件 |
-| /help、/start、/version、/ping | 帮助、入口、版本与存活检查 |
+| /rsshelp、/start、/version、/ping | 帮助、入口、版本与存活检查 |
 
 Telegram 命令后附上频道的数字 ID（例如 `-1001234567890`）可管理频道。当前 Adapter 的频道查询动作要求数字 ID，`@channel` 用户名解析待框架支持。执行者须是目标频道管理员，机器人也需具有查询和发送权限。OPML 文件说明中也可指定数字频道 ID。私聊管理自己的订阅；群组与频道管理要求管理员权限。每次按钮操作重新鉴权。
 
