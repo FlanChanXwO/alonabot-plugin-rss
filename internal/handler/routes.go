@@ -24,7 +24,7 @@ func Register(p *sdk.Plugin, version string) {
 			handle: Start,
 		},
 		{
-			value:       "help",
+			value:       "rsshelp",
 			description: "Show RSS commands",
 			menu:        true,
 			handle:      Help,

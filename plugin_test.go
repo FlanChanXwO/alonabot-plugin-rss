@@ -54,6 +54,9 @@ func TestRSSCommands(t *testing.T) {
 	h.Text(chat, user, "/list @first @second").RequireReply(t, "Operation failed: only one explicit channel is allowed")
 	h.Text(plugintest.Group("group"), user, "/list").RequireReply(t, "Operation failed: chat administrator permission required")
 	h.Text(chat, user, "/ping").RequireReply(t, "pong")
+	if help := h.Text(chat, user, "/rsshelp"); len(help.Sends) != 1 || !strings.Contains(help.Sends[0].Text(), "RSS commands") {
+		t.Fatalf("rsshelp reply: %+v", help)
+	}
 	h.Text(chat, user, "/sub "+server.URL).RequireReply(t, "Subscribed [1] Test feed")
 	h.Text(chat, user, "/sub "+server.URL).RequireReply(t, "Already subscribed [1] Test feed")
 	h.Text(plugintest.Private("other"), plugintest.User{ID: "other"}, "/list").RequireReply(t, "No subscriptions in this conversation.")
