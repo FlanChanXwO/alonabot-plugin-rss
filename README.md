@@ -22,7 +22,7 @@ Source builds require AlonaBot 0.7.0 or later and **component protocol 3.0**. Bu
 
 | Command | Example | Result |
 | --- | --- | --- |
-| Subscribe | `/sub https://example.com/feed.xml` | Get a linked title, subscription ID, Settings and Unsubscribe buttons |
+| Subscribe | `/sub https://example.com/feed.xml` | Get a title (plain text for single-label hosts), subscription ID, Settings and Unsubscribe buttons |
 | Inspect | `/list`, `/check` | Browse eight feeds per page or inspect fetch and delivery status |
 | Configure | `/set 1` | Pause or resume delivery, toggle Telegraph, change the interval or set tags |
 | Change interval | `/setinterval 15 1` | Set subscription 1's interval to 15 minutes |

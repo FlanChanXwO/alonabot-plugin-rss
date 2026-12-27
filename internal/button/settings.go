@@ -3,6 +3,7 @@ package button
 
 import (
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -65,6 +66,13 @@ type view struct {
 // title 按 SDK 的 UTF-16 偏移给标题添加链接。
 func (v *view) title(prefix string, src subscription.Source, suffix string) {
 	v.text.Text += prefix
+	// Telegram 拒绝单标签内网主机的标题链接，保留标题和操作按钮。
+	u, err := url.Parse(src.URL)
+	if src.Title != "" && (err != nil || !strings.Contains(u.Hostname(), ".")) {
+		v.text.Text += src.Title + suffix
+		v.plain += prefix + src.Title + suffix
+		return
+	}
 	if src.Title != "" {
 		v.text.Entities = append(v.text.Entities, message.TextEntity{Type: message.EntityTextLink, URL: src.URL, OffsetUTF16: uint32(len(utf16.Encode([]rune(v.text.Text)))), LengthUTF16: uint32(len(utf16.Encode([]rune(src.Title))))})
 		v.text.Text += src.Title
