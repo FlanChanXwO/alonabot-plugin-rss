@@ -52,5 +52,61 @@
     "tag_waiting": "Finish or cancel the pending tag entry first.",
     "tag_command": "Tag entry cancelled. Please send the command again.",
     "panel": "Delivery: {state}\nRefresh interval: {minutes} min\nTelegraph: {telegraph}\nTags: {tags}\nLast successful fetch: {fetch}\nLast error: {error}"
+  },
+  "metadata": {
+    "name": "RSS",
+    "description": "RSS subscriptions and media delivery"
+  },
+  "config": {
+    "refresh_minutes": {
+      "description": "Default refresh interval for new subscriptions in minutes",
+      "hint": "Existing subscriptions keep their own interval."
+    },
+    "max_media_mb": {
+      "description": "Maximum download size per media item in MiB",
+      "hint": "The hosted Telegram Bot API supports up to 50 MiB."
+    },
+    "preview_characters": {
+      "description": "Article preview length in characters",
+      "hint": "Set to 0 to disable article previews."
+    },
+    "message_template": {
+      "description": "Optional Go template for message text",
+      "hint": "Leave empty to use the built-in layout."
+    },
+    "message_format": {
+      "description": "Message template format",
+      "labels": [
+        "HTML",
+        "Markdown"
+      ]
+    },
+    "user_agent": {
+      "description": "HTTP User-Agent for RSS and media requests",
+      "hint": "Sent when fetching feeds and media."
+    },
+    "proxy_url": {
+      "description": "Proxy URL for RSS, media and Telegraph requests",
+      "hint": "Supports http, https and socks5 URLs."
+    },
+    "allowed_users": {
+      "description": "Allowed platform or SDK user IDs",
+      "hint": "Empty allows users who already have target permissions."
+    },
+    "telegraph_token": {
+      "description": "Telegraph access token",
+      "hint": "Takes precedence over the account name."
+    },
+    "telegraph_account": {
+      "description": "Telegraph account name for automatic account creation",
+      "hint": "Empty disables automatic account creation."
+    },
+    "telegraph_author_name": {
+      "description": "Telegraph author name"
+    },
+    "telegraph_author_url": {
+      "description": "Telegraph author URL",
+      "hint": "Leave empty to omit the author link."
+    }
   }
 }
