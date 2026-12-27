@@ -2,53 +2,86 @@
   "refresh_minutes": {
     "type": "int",
     "description": "Default refresh interval in minutes",
-    "default": 10
+    "default": 10,
+    "hint": "Used for newly created subscriptions. Existing subscriptions keep their own interval.",
+    "slider": {
+      "min": 1,
+      "max": 1440,
+      "step": 1
+    }
   },
   "max_media_mb": {
     "type": "int",
     "description": "Download limit per media item in MiB. Telegram's hosted Bot API accepts uploads up to 50 MB. Raise this only for a self-hosted Bot API server. Core allows up to 100 MiB per item.",
-    "default": 48
+    "default": 48,
+    "hint": "Hosted Telegram Bot API supports up to 50 MiB.",
+    "slider": {
+      "min": 1,
+      "max": 100,
+      "step": 1
+    }
   },
   "preview_characters": {
     "type": "int",
     "description": "Article preview characters; zero disables previews",
-    "default": 400
+    "default": 400,
+    "hint": "Set to 0 to disable article previews.",
+    "slider": {
+      "min": 0,
+      "max": 10000,
+      "step": 100
+    }
   },
   "message_template": {
     "type": "text",
     "description": "Optional Go text/template, with SourceTitle, ContentTitle, RawLink, PreviewText, TelegraphURL, EnableTelegraph and Tags",
-    "default": ""
+    "default": "",
+    "hint": "Leave empty to use the built-in layout.",
+    "editor_mode": true,
+    "editor_language": "go-template"
   },
   "message_format": {
     "type": "string",
     "description": "Template format",
-    "options": ["html", "markdown"],
-    "default": "html"
+    "options": [
+      "html",
+      "markdown"
+    ],
+    "default": "html",
+    "labels": [
+      "HTML",
+      "Markdown"
+    ]
   },
   "user_agent": {
     "type": "string",
     "description": "RSS and media HTTP User-Agent",
-    "default": "AlonaBot-RSS/0.1.0"
+    "default": "AlonaBot-RSS/0.1.0",
+    "hint": "Sent when fetching feeds and media."
   },
   "proxy_url": {
     "type": "string",
     "description": "Optional HTTP, HTTPS or SOCKS5 proxy for RSS, media and Telegraph",
-    "default": ""
+    "default": "",
+    "hint": "Supports http, https and socks5 URLs."
   },
   "allowed_users": {
     "type": "list",
     "description": "Allowed platform user IDs or SDK user IDs; empty permits users with target permissions",
-    "default": []
+    "default": [],
+    "hint": "Empty allows users who already have target permissions."
   },
   "telegraph_token": {
     "type": "string",
     "description": "Optional Telegraph access token",
-    "secret": true
+    "secret": true,
+    "hint": "Takes precedence over the account name."
   },
   "telegraph_account": {
     "type": "string",
     "description": "Create and persist a Telegraph account when no token is configured; empty disables creation",
-    "default": ""
+    "default": "",
+    "hint": "Empty disables automatic Telegraph account creation."
   },
   "telegraph_author_name": {
     "type": "string",
@@ -58,6 +91,7 @@
   "telegraph_author_url": {
     "type": "string",
     "description": "Optional Telegraph author URL",
-    "default": ""
+    "default": "",
+    "hint": "Leave empty to omit the author link."
   }
 }
