@@ -96,15 +96,11 @@ func Subscribe(ctx context.Context, target Target, rawURL string, settings Setti
 	sub.IntervalMinutes = settings.RefreshMinutes
 	sub.Telegraph = true
 	err = db.Transaction(func(tx *gorm.DB) error {
-		var entries []Entry
-		if e := tx.Find(&entries, Entry{SourceID: src.ID}).Error; e != nil {
+		latest, e := latestEntryID(tx, src.ID)
+		if e != nil {
 			return e
 		}
-		for _, entry := range entries {
-			if entry.ID > sub.Cursor {
-				sub.Cursor = entry.ID
-			}
-		}
+		sub.Cursor = latest
 		result := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&sub)
 		if result.Error != nil {
 			return result.Error
@@ -190,16 +186,11 @@ func SetPaused(ctx context.Context, target Target, id uint, paused bool) error {
 		if sub.Paused == paused {
 			return nil
 		}
-		var entries []Entry
-		if e := tx.Find(&entries, Entry{SourceID: sub.SourceID}).Error; e != nil {
+		latest, e := latestEntryID(tx, sub.SourceID)
+		if e != nil {
 			return e
 		}
-		latest := sub.Cursor
-		for _, entry := range entries {
-			if entry.ID > latest {
-				latest = entry.ID
-			}
-		}
+		latest = max(latest, sub.Cursor)
 		if paused {
 			sub.PauseAfter = latest
 		}

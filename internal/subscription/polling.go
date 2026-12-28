@@ -44,7 +44,7 @@ func Refresh(ctx context.Context, settings Settings, now time.Time) error {
 			if err = db.Save(&source).Error; err != nil {
 				return errors.Join(fetchErr, err)
 			}
-			slog.Warn("RSS source fetch failed", "source_id", source.ID, "error", fetchErr)
+			slog.Warn(fmt.Sprintf("RSS source #%d fetch failed: %s. Next fetch at %s", source.ID, logReason(fetchErr), source.NextFetch.Format(time.RFC3339)), "source_id", source.ID, "error", logReason(fetchErr))
 			continue
 		}
 		source.Title = parsed.Title
@@ -57,15 +57,9 @@ func Refresh(ctx context.Context, settings Settings, now time.Time) error {
 			if e := tx.Save(&source).Error; e != nil {
 				return e
 			}
-			var entries []Entry
-			if e := tx.Find(&entries, Entry{SourceID: source.ID}).Error; e != nil {
+			latest, e := latestEntryID(tx, source.ID)
+			if e != nil {
 				return e
-			}
-			var latest uint
-			for _, entry := range entries {
-				if entry.ID > latest {
-					latest = entry.ID
-				}
 			}
 			for _, snapshot := range subscriptions {
 				var sub Subscription
