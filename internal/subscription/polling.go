@@ -44,7 +44,7 @@ func Refresh(ctx context.Context, settings Settings, now time.Time) error {
 			if err = db.Save(&source).Error; err != nil {
 				return errors.Join(fetchErr, err)
 			}
-			slog.Warn("RSS source fetch failed", "source_id", source.ID, "error", fetchErr)
+			slog.Warn(fmt.Sprintf("RSS source #%d fetch failed: %s. Next fetch at %s", source.ID, logReason(fetchErr), source.NextFetch.Format(time.RFC3339)), "source_id", source.ID, "error", logReason(fetchErr))
 			continue
 		}
 		source.Title = parsed.Title

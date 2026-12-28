@@ -37,6 +37,13 @@ type deliveryStep struct {
 	Text   bool
 }
 
+var logURL = regexp.MustCompile(`(?i)https?://[^\s'"<>]+`)
+
+// logReason 省略平台和网络错误中的链接，避免记录订阅参数。
+func logReason(err error) string {
+	return strings.Join(strings.Fields(logURL.ReplaceAllString(err.Error(), "[url]")), " ")
+}
+
 var retryAfterPattern = regexp.MustCompile(`retry_after=(\d+) seconds`)
 
 // probeMedia 仅在创建步骤时辨认未知类型，按原下标写回以保留相册顺序。
@@ -55,7 +62,7 @@ func probeMedia(ctx context.Context, settings Settings, entryID uint, items []Me
 				if errors.As(err, &requestErr) {
 					err = requestErr.Err
 				}
-				slog.Warn("RSS media probe failed", "entry_id", entryID, "media_index", i, "error", err)
+				slog.Warn(fmt.Sprintf("RSS entry #%d media %d probe failed: %s", entryID, i, logReason(err)), "entry_id", entryID, "media_index", i, "error", logReason(err))
 				return
 			}
 			item.Type = mediaType("", http.DetectContentType(prefix), mediaType("", header, item.Type))
@@ -134,11 +141,11 @@ func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 		// 旧 SID 的平台前缀可能恰好是另一个实例名。
 		instance, _, _, _, parseErr := message.ParseSID(sub.Session)
 		if parseErr != nil {
-			slog.Warn("RSS skipped delivery for an invalid subscription session", "subscription_id", sub.ID, "instance", sub.Instance, "error", parseErr)
+			slog.Warn(fmt.Sprintf("RSS skipped subscription #%d on %s: invalid session (%s)", sub.ID, sub.Instance, logReason(parseErr)), "subscription_id", sub.ID, "instance", sub.Instance, "error", parseErr)
 			continue
 		}
 		if instance != sub.Instance {
-			slog.Warn("RSS skipped delivery for a subscription assigned to a different instance", "subscription_id", sub.ID, "instance", sub.Instance, "session_instance", instance)
+			slog.Warn(fmt.Sprintf("RSS skipped subscription #%d on %s: session belongs to %s", sub.ID, sub.Instance, instance), "subscription_id", sub.ID, "instance", sub.Instance, "session_instance", instance)
 			continue
 		}
 		destination := Destination{Key: sub.Instance + "|" + sub.Session}
@@ -234,12 +241,12 @@ func deliveryFormat(ctx *sdk.TaskContext, sid string, step deliveryStep, media m
 	}
 	client, err := ctx.AdapterFor(sid)
 	if err != nil {
-		slog.Warn("RSS adapter selection failed", "error", err)
+		slog.Warn(fmt.Sprintf("RSS adapter selection failed: %s", logReason(err)), "error", logReason(err))
 		return level, false
 	}
 	catalog, err := client.Discover()
 	if err != nil {
-		slog.Warn("RSS adapter discovery failed", "error", err)
+		slog.Warn(fmt.Sprintf("RSS adapter discovery failed: %s", logReason(err)), "error", logReason(err))
 		return level, false
 	}
 	switch catalog.AdapterID {
@@ -418,11 +425,15 @@ func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.
 			sendErr = fmt.Errorf("platform returned an incomplete send result")
 		}
 		delivery.LastError = sendErr.Error()
+		action := "automatic retry suspended"
+		log := slog.Warn
 		delay, limited := retryDelay(sendErr)
 		if result == nil || result.Status == message.SendUnknown {
 			delivery.Unknown = true
 		} else if limited && result.Status == message.SendRejected {
 			interval = delay
+			action = "rate limited, retry in " + delay.String()
+			log = slog.Info
 		} else if !step.Text {
 			if limited {
 				interval = max(interval, delay)
@@ -470,6 +481,19 @@ func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.
 					}
 					remaining = append(remaining, deliveryStep{Media: []Media{item}, Local: true})
 				}
+				switch {
+				case len(remaining) == 0:
+					action = "no remaining media to retry, advancing to the next step"
+				case remaining[0].AsFile:
+					action = "retry as a file"
+					log = slog.Debug
+				case len(remaining) > 1:
+					action = "retry remaining media separately"
+					log = slog.Debug
+				default:
+					action = "retry by local upload"
+					log = slog.Debug
+				}
 				if err = replaceStep(&delivery, steps, remaining); err != nil {
 					return errors.Join(sendErr, err)
 				}
@@ -478,7 +502,7 @@ func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.
 			// 文本明确失败保留错误，避免每次调度盲目重发。
 			delivery.Unknown = true
 		}
-		slog.Warn("RSS delivery did not complete", "subscription_id", sub.ID, "entry_id", entry.ID, "error", sendErr)
+		log(fmt.Sprintf("RSS %s subscription #%d entry #%d: %s (%s)", sub.Instance, sub.ID, entry.ID, logReason(sendErr), action), "subscription_id", sub.ID, "entry_id", entry.ID, "instance_id", sub.Instance, "error", logReason(sendErr), "action", action)
 		if !delivery.Unknown {
 			sendErr = nil // 后续步骤会继续投递，不算任务失败。
 		}
@@ -532,7 +556,7 @@ func failMedia(db *gorm.DB, delivery Delivery, steps []deliveryStep, failed int,
 	if err := replaceStep(&delivery, steps, remaining); err != nil {
 		return errors.Join(cause, err)
 	}
-	slog.Warn("RSS media was not ready", "subscription_id", delivery.SubscriptionID, "entry_id", delivery.EntryID, "error", cause)
+	slog.Warn(fmt.Sprintf("RSS subscription #%d entry #%d media %d unavailable: %s (%d replacement steps)", delivery.SubscriptionID, delivery.EntryID, failed, logReason(cause), len(remaining)), "subscription_id", delivery.SubscriptionID, "entry_id", delivery.EntryID, "error", logReason(cause))
 	return saveDelivery(db, &delivery)
 }
 
@@ -587,7 +611,7 @@ func prepareReadingPage(ctx context.Context, db *gorm.DB, s Settings, sub Subscr
 	entry.TelegraphAttempted = true
 	if err != nil {
 		entry.TelegraphError = err.Error()
-		slog.Warn("RSS Telegraph publishing failed", "entry_id", entry.ID, "error", err)
+		slog.Warn(fmt.Sprintf("RSS entry #%d Telegraph publishing failed: %s", entry.ID, logReason(err)), "entry_id", entry.ID, "error", logReason(err))
 	} else {
 		entry.TelegraphURL = page
 	}
