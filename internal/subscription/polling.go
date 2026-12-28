@@ -57,15 +57,9 @@ func Refresh(ctx context.Context, settings Settings, now time.Time) error {
 			if e := tx.Save(&source).Error; e != nil {
 				return e
 			}
-			var entries []Entry
-			if e := tx.Find(&entries, Entry{SourceID: source.ID}).Error; e != nil {
+			latest, e := latestEntryID(tx, source.ID)
+			if e != nil {
 				return e
-			}
-			var latest uint
-			for _, entry := range entries {
-				if entry.ID > latest {
-					latest = entry.ID
-				}
 			}
 			for _, snapshot := range subscriptions {
 				var sub Subscription

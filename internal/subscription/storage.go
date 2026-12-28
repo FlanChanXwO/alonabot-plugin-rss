@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/AlonaBot/AlonaBot/sdk/gormdb"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"time"
 )
 
@@ -46,7 +47,7 @@ type Subscription struct {
 // Entry 保存可在重启后继续投递的完整条目。
 type Entry struct {
 	ID                 uint   `gorm:"primaryKey"`
-	SourceID           uint   `gorm:"uniqueIndex:source_entry"`
+	SourceID           uint   `gorm:"uniqueIndex:source_entry;index"`
 	Identity           string `gorm:"uniqueIndex:source_entry"`
 	Title              string
 	Link               string
@@ -88,4 +89,11 @@ func database(ctx context.Context) (*gorm.DB, error) {
 // Migrate 创建插件自有表，连接生命周期由 SDK 管理。
 func Migrate(ctx context.Context, db *gorm.DB) error {
 	return db.WithContext(ctx).AutoMigrate(&Source{}, &Subscription{}, &Entry{}, &Delivery{}, &Destination{})
+}
+
+// latestEntryID 只读指定源的最大条目编号，空源返回零。
+func latestEntryID(db *gorm.DB, sourceID uint) (uint, error) {
+	var entry Entry
+	err := db.Select("ID").Order(clause.OrderByColumn{Column: clause.PrimaryColumn, Desc: true}).Limit(1).Find(&entry, Entry{SourceID: sourceID}).Error
+	return entry.ID, err
 }

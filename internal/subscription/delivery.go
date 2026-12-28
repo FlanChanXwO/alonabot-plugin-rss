@@ -88,6 +88,29 @@ func encodeSteps(steps []deliveryStep) (string, error) {
 	return string(encoded), err
 }
 
+// nextEntry 在同一快照中选取跳过暂停区间后的首个待发条目和本批上界。
+func nextEntry(db *gorm.DB, sub Subscription) (*Entry, uint, error) {
+	var next *Entry
+	through := sub.BatchThrough
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var entry Entry
+		result := tx.Where(Entry{SourceID: sub.SourceID}).Where(clause.Gt{Column: clause.PrimaryColumn, Value: sub.Cursor}).
+			Where(clause.Or(clause.Lte{Column: clause.PrimaryColumn, Value: sub.PauseAfter}, clause.Gt{Column: clause.PrimaryColumn, Value: sub.SkipThrough})).
+			Order(clause.OrderByColumn{Column: clause.PrimaryColumn}).Limit(1).Find(&entry)
+		if result.Error != nil || result.RowsAffected == 0 {
+			return result.Error
+		}
+		next = &entry
+		if through <= sub.Cursor {
+			var err error
+			through, err = latestEntryID(tx, sub.SourceID)
+			return err
+		}
+		return nil
+	})
+	return next, through, err
+}
+
 // Deliver 执行一项到期投递步骤；每次调度保存进度后返回。
 func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 	db, err := database(ctx)
@@ -133,17 +156,9 @@ func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 			if sub.NextDelivery.After(now) {
 				continue
 			}
-			var entries []Entry
-			if err = db.Find(&entries, Entry{SourceID: sub.SourceID}).Error; err != nil {
-				return err
-			}
-			sort.Slice(entries, func(i, j int) bool { return entries[i].ID < entries[j].ID })
-			var next *Entry
-			for index := range entries {
-				if entries[index].ID > sub.Cursor && (entries[index].ID <= sub.PauseAfter || entries[index].ID > sub.SkipThrough) {
-					next = &entries[index]
-					break
-				}
+			next, through, queryErr := nextEntry(db, sub)
+			if queryErr != nil {
+				return queryErr
 			}
 			if next == nil {
 				if sub.SkipThrough > sub.Cursor {
@@ -155,7 +170,7 @@ func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 				continue
 			}
 			if sub.BatchThrough <= sub.Cursor {
-				sub.BatchThrough = entries[len(entries)-1].ID
+				sub.BatchThrough = through
 				if err = db.Save(&sub).Error; err != nil {
 					return err
 				}
