@@ -14,7 +14,7 @@ Subscribe a conversation or topic to RSS and Atom feeds. The first fetch records
 
 ## Install
 
-Source builds require AlonaBot 0.7.0 or later and **component protocol 3.0**. Build the CLI from the SDK pinned in `go.mod`. Upgrade Core and all components together; protocol 2 packages cannot run on this Core.
+This release was built with AlonaBot SDK v0.8.0 and uses **component protocol 3.0**. We recommend Core v0.8.0. For source builds, use the CLI matching the SDK in `go.mod`. When migrating from protocol 2, upgrade Core and all components together.
 
 [Build an archive (Chinese)](docs/development/releasing.md) for the operating system and architecture running Core, then install it with `alonabot plugin install <archive> --yes`. If upgrading from the v0.5.0 development Core, read the [migration steps (Chinese)](docs/guide/usage.md#从-core-v050-开发版升级) first.
 
