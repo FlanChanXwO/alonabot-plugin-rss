@@ -94,7 +94,6 @@ func Subscribe(ctx context.Context, target Target, rawURL string, settings Setti
 		return Listing{}, false, err
 	}
 	sub.IntervalMinutes = settings.RefreshMinutes
-	sub.Telegraph = true
 	err = db.Transaction(func(tx *gorm.DB) error {
 		latest, e := latestEntryID(tx, src.ID)
 		if e != nil {

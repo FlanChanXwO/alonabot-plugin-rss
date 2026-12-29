@@ -31,6 +31,8 @@ Choose a feed in `/list` or `/set` to open its settings. ▶️ means active and
 
 Posts show a bold source, a linked title and an expandable HTML preview. The preview skips text already used as the title. Open the original or tap **Settings** on a single photo, GIF, video or text post. Settings opens in a separate message. Albums include the original link in the caption. Plain text keeps the full URLs.
 
+On Telegram, 11 photos split into 9 and 2. Subsequent albums reply to the first photo. New subscriptions and OPML imports default to Telegraph off. Use `/set 1` to enable it for subscription 1. With a publishing account or token, posts with more than 10 media items can arrive as a single reading link with a separate link to the original. Existing settings are preserved.
+
 For ambiguous proxy URLs, RSS checks the response headers and the beginning of the file. GIFs upload separately. If a video exceeds the download limit, fails to download or is ultimately rejected, RSS tries its poster once when available and notes this in the caption. If the platform rejects a photo for its size or dimensions, RSS tries the original as a file once.
 
 `max_media_mb` defaults to 48 MiB per download. Telegram’s hosted Bot API accepts photos up to 10 MB and files up to 50 MB. Raise the limit only when using a self-hosted Bot API server. Core allows up to 100 MiB per item.

@@ -1,7 +1,9 @@
 package plugin
 
 import (
+	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -176,5 +178,69 @@ func TestSubscribeTimeoutReply(t *testing.T) {
 	h.Text(plugintest.Private(user.ID), user, "/sub "+server.URL).RequireReply(t, "Operation failed: The feed did not respond in time. Please try again later.")
 	if elapsed := time.Since(start); elapsed >= 30*time.Second {
 		t.Fatalf("reply arrived after command deadline: %s", elapsed)
+	}
+}
+
+// TestTelegramAlbums 验证独立调度的相册按序送达，续组都引用同一条首图消息。
+func TestTelegramAlbums(t *testing.T) {
+	var updated atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		var images strings.Builder
+		if updated.Load() {
+			for i := range 21 {
+				fmt.Fprintf(&images, `<img src="https://example.com/%d.jpg">`, i)
+			}
+		}
+		_, _ = fmt.Fprintf(w, `<rss version="2.0"><channel><title>Feed</title><item><guid>%t</guid><title>Photos</title><description><![CDATA[%s]]></description></item></channel></rss>`, updated.Load(), images.String())
+	}))
+	defer server.Close()
+	p := New()
+	clock := plugintest.NewClock(time.Now().Add(time.Hour))
+	h := plugintest.New(t).Adapter("telegram").Plugin(p).Config(p, `{"refresh_minutes":1}`).WithClock(clock).Start()
+	user := plugintest.User{ID: "1"}
+	chat := plugintest.Private(user.ID)
+	h.Text(chat, user, "/sub "+server.URL).RequireReply(t, "Subscribed [1] Feed")
+	panel := h.Text(chat, user, "/set 1")
+	if !strings.Contains(panel.Sends[0].Text(), "Telegraph: Off") {
+		t.Fatal(panel.Sends[0].Text())
+	}
+	updated.Store(true)
+	h.Trigger(p, "rss.refresh")
+	h.Trigger(p, "rss.deliver")
+	var first string
+	until := clock.Now().Add(2 * time.Minute)
+	photo := 0
+	for group, size := range []int{10, 9, 2} {
+		// 每次推进一个投递周期，避免异步调度器合并中间的多次到期通知。
+		sends := h.TakeBackgroundSends()
+		for len(sends) == 0 && group > 0 && clock.Now().Before(until) {
+			clock.Advance(3500 * time.Millisecond)
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
+			var err error
+			sends, err = h.WaitBackgroundSends(ctx, 1)
+			cancel()
+			if err != nil && !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatal(err)
+			}
+		}
+		if len(sends) != 1 {
+			t.Fatalf("group %d: %v", group, sends)
+		}
+		chain := sends[0].Chain
+		if group == 0 {
+			first = sends[0].Result.Ref()
+			if first == "" || len(chain) != size {
+				t.Fatalf("first album: %+v", sends[0])
+			}
+		} else if len(chain) != size+1 || chain[size].(message.ReferenceSegment).Ref != first {
+			t.Fatalf("group %d: %+v", group, chain)
+		}
+		for _, segment := range chain[:size] {
+			image := segment.(message.ImageSegment)
+			if image.Source.HTTPSURL != fmt.Sprintf("https://example.com/%d.jpg", photo) || (image.Caption != "") != (photo == 0) {
+				t.Fatalf("photo %d: %+v", photo, image)
+			}
+			photo++
+		}
 	}
 }
