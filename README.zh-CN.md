@@ -16,7 +16,7 @@
 
 从源码构建的插件需要 AlonaBot 0.7.0 或更高版本，使用**组件协议 3.0**。请用 `go.mod` 锁定的 SDK 构建 CLI，并成套升级 Core 和全部组件，不能混用协议 2 的包。
 
-按 Core 所在系统和架构[构建安装包](docs/agent/releasing.md)，然后运行 `alonabot plugin install <安装包路径> --yes`。从 Core v0.5.0 开发版升级前，先看[迁移步骤](docs/agent/usage.md#从-core-v050-开发版升级)。
+按 Core 所在系统和架构[构建安装包](docs/development/releasing.md)，然后运行 `alonabot plugin install <安装包路径> --yes`。从 Core v0.5.0 开发版升级前，先看[迁移步骤](docs/guide/usage.md#从-core-v050-开发版升级)。
 
 ## 使用
 
@@ -35,4 +35,4 @@
 
 `max_media_mb` 默认允许每项下载 48 MiB。Telegram 官方 Bot API 的图片上限为 10 MB，文件上限为 50 MB。只有使用自建 Bot API 服务时才需要调大，Core 单个媒体上限为 100 MiB。
 
-在群组和频道中管理订阅需要管理员权限。权限、OPML、配置和投递恢复见[使用指南](docs/agent/usage.md)；从源码运行见[开发指南](docs/agent/development.md)。
+在群组和频道中管理订阅需要管理员权限。权限、OPML、配置和投递恢复见[使用指南](docs/guide/usage.md)；从源码运行见[开发指南](docs/development/README.md)。

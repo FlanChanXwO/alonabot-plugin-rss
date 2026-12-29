@@ -16,7 +16,7 @@ Subscribe a conversation or topic to RSS and Atom feeds. The first fetch records
 
 Source builds require AlonaBot 0.7.0 or later and **component protocol 3.0**. Build the CLI from the SDK pinned in `go.mod`. Upgrade Core and all components together; protocol 2 packages cannot run on this Core.
 
-[Build an archive (Chinese)](docs/agent/releasing.md) for the operating system and architecture running Core, then install it with `alonabot plugin install <archive> --yes`. If upgrading from the v0.5.0 development Core, read the [migration steps (Chinese)](docs/agent/usage.md#从-core-v050-开发版升级) first.
+[Build an archive (Chinese)](docs/development/releasing.md) for the operating system and architecture running Core, then install it with `alonabot plugin install <archive> --yes`. If upgrading from the v0.5.0 development Core, read the [migration steps (Chinese)](docs/guide/usage.md#从-core-v050-开发版升级) first.
 
 ## Usage
 
@@ -35,4 +35,4 @@ For ambiguous proxy URLs, RSS checks the response headers and the beginning of t
 
 `max_media_mb` defaults to 48 MiB per download. Telegram’s hosted Bot API accepts photos up to 10 MB and files up to 50 MB. Raise the limit only when using a self-hosted Bot API server. Core allows up to 100 MiB per item.
 
-Group and channel management requires administrator permission. See the [usage guide (Chinese)](docs/agent/usage.md) for permissions, OPML, configuration and delivery recovery, or the [development guide (Chinese)](docs/agent/development.md) to run from source.
+Group and channel management requires administrator permission. See the [usage guide (Chinese)](docs/guide/usage.md) for permissions, OPML, configuration and delivery recovery, or the [development guide (Chinese)](docs/development/README.md) to run from source.

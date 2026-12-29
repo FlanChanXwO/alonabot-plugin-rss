@@ -6,12 +6,12 @@
 
 | 任务 | 本仓依据 |
 | --- | --- |
-| 实现、诊断、重构 | [架构](ARCHITECTURE.md)、[规范](docs/agent/coding-standards.md)、[开发](docs/agent/development.md) |
-| 代码注释 | [规范](docs/agent/coding-standards.md) |
-| 测试、验证 | [开发](docs/agent/development.md) |
-| 审查 | [架构](ARCHITECTURE.md)、[规范](docs/agent/coding-standards.md) |
-| 文档、词典、changelog | [索引](docs/agent/index.md) |
-| PR、GitHub Actions | [贡献指南](CONTRIBUTING.zh-CN.md)、[发行](docs/agent/releasing.md) |
+| 实现、诊断、重构 | [架构](ARCHITECTURE.md)、[规范](docs/standards/README.md)、[开发](docs/development/README.md) |
+| 代码注释 | [规范](docs/standards/README.md) |
+| 测试、验证 | [开发](docs/development/README.md) |
+| 审查 | [架构](ARCHITECTURE.md)、[规范](docs/standards/README.md) |
+| 文档、词典、changelog | [索引](docs/README.md) |
+| PR、GitHub Actions | [贡献指南](CONTRIBUTING.zh-CN.md)、[发行](docs/development/releasing.md) |
 
 共享技能中的模板示例路径按本仓目录映射；架构、业务和验证命令以本仓文档为准。
 
