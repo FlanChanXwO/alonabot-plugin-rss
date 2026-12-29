@@ -22,6 +22,7 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/button"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/platform"
 	"github.com/AlonaBot/AlonaBot/sdk/send"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -31,10 +32,13 @@ import (
 const SendInterval = 3500 * time.Millisecond
 
 type deliveryStep struct {
-	Media  []Media
-	Local  bool
-	AsFile bool `json:",omitempty"`
-	Text   bool
+	Media        []Media
+	Local        bool
+	AsFile       bool `json:",omitempty"`
+	Text         bool
+	ReadingPage  bool   `json:",omitempty"` // 多图改用阅读页，默认标题直达页面。
+	Continuation bool   `json:",omitempty"` // 同一段 Telegram 相册的续组。
+	AlbumRef     string `json:",omitempty"` // 首组回执，随续组步骤持久化。
 }
 
 var logURL = regexp.MustCompile(`(?i)https?://[^\s'"<>]+`)
@@ -73,18 +77,31 @@ func probeMedia(ctx context.Context, settings Settings, entryID uint, items []Me
 	return slices.DeleteFunc(items, func(item Media) bool { return item.Type == "" })
 }
 
-// stepsFor 按源顺序分组可合并媒体，并在末尾追加正文步骤。
-func stepsFor(media []Media) []deliveryStep {
-	steps := make([]deliveryStep, 0)
-	for index := 0; index < len(media); {
-		end := index + 1
-		if media[index].Type == mediaImage || media[index].Type == mediaVideo {
-			for end < len(media) && end-index < maxAlbumMedia && (media[end].Type == mediaImage || media[end].Type == mediaVideo) {
+// stepsFor 按源顺序分组，只有 Telegram 的连续纯图片会调整孤立的末张。
+func stepsFor(media []Media, telegramAlbums bool) []deliveryStep {
+	var steps []deliveryStep
+	for start := 0; start < len(media); {
+		end := start + 1
+		photos := media[start].Type == mediaImage
+		if photos || media[start].Type == mediaVideo {
+			for end < len(media) && (media[end].Type == mediaImage || media[end].Type == mediaVideo) {
+				photos = photos && media[end].Type == mediaImage
 				end++
 			}
 		}
-		steps = append(steps, deliveryStep{Media: media[index:end], Local: media[index].Type == mediaAnimation || !strings.HasPrefix(media[index].URL, "https://")})
-		index = end
+		for i := start; i < end; {
+			next := min(i+maxAlbumMedia, end)
+			if telegramAlbums && photos && end-next == 1 {
+				next--
+			}
+			steps = append(steps, deliveryStep{
+				Media:        media[i:next],
+				Continuation: telegramAlbums && i > start,
+				Local:        media[i].Type == mediaAnimation || !strings.HasPrefix(media[i].URL, "https://"),
+			})
+			i = next
+		}
+		start = end
 	}
 	return append(steps, deliveryStep{Text: true})
 }
@@ -156,6 +173,7 @@ func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 		if destination.NextSend.After(now) {
 			continue
 		}
+		var catalog *platform.Catalog
 		delivery := Delivery{SubscriptionID: sub.ID}
 		deliveryLookup := db.Find(&delivery)
 		err = deliveryLookup.Error
@@ -189,12 +207,16 @@ func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 			if err = prepareReadingPage(ctx, db, settings, sub, next, len(media)); err != nil {
 				return err
 			}
+			catalog = deliveryCatalog(ctx, sub.Session)
+			var steps []deliveryStep
 			if len(media) > maxAlbumMedia && sub.Telegraph && next.TelegraphURL != "" {
-				media = nil
+				steps = []deliveryStep{{Text: true, ReadingPage: true}}
+			} else {
+				media = probeMedia(ctx, settings, next.ID, media)
+				steps = stepsFor(media, catalog != nil && catalog.AdapterID == string(telegram))
 			}
-			media = probeMedia(ctx, settings, next.ID, media)
 			delivery.EntryID = next.ID
-			delivery.StepsJSON, err = encodeSteps(stepsFor(media))
+			delivery.StepsJSON, err = encodeSteps(steps)
 			if err != nil {
 				return err
 			}
@@ -207,7 +229,10 @@ func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 		if delivery.Unknown {
 			continue
 		}
-		return deliverStep(ctx, db, settings, now, sub, destination, delivery)
+		if deliveryLookup.RowsAffected > 0 && !delivery.CaptionSent {
+			catalog = deliveryCatalog(ctx, sub.Session)
+		}
+		return deliverStep(ctx, db, settings, now, sub, destination, delivery, catalog)
 	}
 	return nil
 }
@@ -233,20 +258,28 @@ type htmlPayload struct {
 	Text string `json:"text"`
 }
 
-// deliveryFormat 仅跳过已知不支持的组合，能力未知时由实际发送决定；html 表示目标可接收 Telegram HTML。
-func deliveryFormat(ctx *sdk.TaskContext, sid string, step deliveryStep, media message.Chain) (level bodyFormat, html bool) {
-	level = withButtons
-	if len(step.Media) > 1 {
-		level = linkedBody
-	}
+// deliveryCatalog 在分组和正文渲染之间复用本次发现的能力。
+func deliveryCatalog(ctx *sdk.TaskContext, sid string) *platform.Catalog {
 	client, err := ctx.AdapterFor(sid)
 	if err != nil {
 		slog.Warn(fmt.Sprintf("RSS adapter selection failed: %s", logReason(err)), "error", logReason(err))
-		return level, false
+		return nil
 	}
 	catalog, err := client.Discover()
 	if err != nil {
 		slog.Warn(fmt.Sprintf("RSS adapter discovery failed: %s", logReason(err)), "error", logReason(err))
+		return nil
+	}
+	return catalog
+}
+
+// deliveryFormat 仅跳过已知不支持的组合，能力未知时由实际发送决定；html 表示目标可接收 Telegram HTML。
+func deliveryFormat(catalog *platform.Catalog, step deliveryStep, media message.Chain) (level bodyFormat, html bool) {
+	level = withButtons
+	if len(step.Media) > 1 {
+		level = linkedBody
+	}
+	if catalog == nil {
 		return level, false
 	}
 	switch catalog.AdapterID {
@@ -278,7 +311,7 @@ func deliveryBody(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscrip
 		return nil, nil, nil
 	}
 	for {
-		body, err := render(ctx, entry, source, sub, settings)
+		body, err := render(ctx, entry, source, sub, settings, step.ReadingPage)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -327,12 +360,15 @@ func deliveryBody(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscrip
 }
 
 // composeDelivery 组合一次发送：标准正文写入首项媒体说明，Telegram HTML 和独立正文跟在媒体后面。
-func composeDelivery(media message.Chain, body, keys message.Segment) message.Chain {
+func composeDelivery(media message.Chain, body, keys message.Segment, albumRef string) message.Chain {
 	chain := slices.Clone(media)
 	if text, ok := body.(message.TextSegment); ok && len(chain) > 0 {
 		chain[0] = withCaption(chain[0], text.Text)
 	} else if body != nil {
 		chain = append(chain, body)
+	}
+	if albumRef != "" {
+		chain = append(chain, message.Quote(albumRef))
 	}
 	if keys != nil {
 		chain = append(chain, keys)
@@ -341,7 +377,7 @@ func composeDelivery(media message.Chain, body, keys message.Segment) message.Ch
 }
 
 // deliverStep 执行当前投递步骤并保存回执与进度；只返回存储错误和无法自动恢复的发送错误。
-func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.Time, sub Subscription, destination Destination, delivery Delivery) error {
+func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.Time, sub Subscription, destination Destination, delivery Delivery, catalog *platform.Catalog) error {
 	var entry Entry
 	if err := db.First(&entry, delivery.EntryID).Error; err != nil {
 		return err
@@ -376,7 +412,7 @@ func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.
 	}
 	level, html := noCaption, false
 	if !delivery.CaptionSent {
-		level, html = deliveryFormat(ctx, sub.Session, step, chain)
+		level, html = deliveryFormat(catalog, step, chain)
 	}
 	body, keys, err := deliveryBody(ctx, entry, source, sub, settings, step, level, html)
 	if err != nil {
@@ -390,7 +426,7 @@ func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.
 	var result *message.SendResult
 	var sendErr error
 	for {
-		result, sendErr = send.To(ctx, sub.Session, composeDelivery(chain, body, keys), send.Options{KeepSegmentIndexes: true})
+		result, sendErr = send.To(ctx, sub.Session, composeDelivery(chain, body, keys, step.AlbumRef), send.Options{KeepSegmentIndexes: true})
 		if errcode.Of(sendErr) != errcode.Unsupported || (result != nil && result.Status != message.SendRejected) {
 			break
 		}
@@ -413,6 +449,9 @@ func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.
 			return marshalErr
 		}
 		delivery.ReceiptsJSON = string(receipts)
+		if err = recordAlbumRef(&delivery, steps, result); err != nil {
+			return errors.Join(sendErr, err)
+		}
 	}
 	interval := time.Duration(max(1, len(step.Media))) * SendInterval
 	if sendErr == nil && result != nil && result.Status == message.SendAccepted {
@@ -525,6 +564,23 @@ func cover(item Media) Media {
 	return Media{}
 }
 
+// recordAlbumRef 把首条已确认的引用写入本段步骤，避免续发或重启后被下一次回执覆盖。
+func recordAlbumRef(delivery *Delivery, steps []deliveryStep, result *message.SendResult) error {
+	pos := delivery.Position
+	ref := result.Ref()
+	if ref == "" || steps[pos].Continuation || pos+1 == len(steps) || !steps[pos+1].Continuation {
+		return nil
+	}
+	// 当前组部分成功时，拆出的重试项也要继承引用。
+	steps[pos].AlbumRef = ref
+	for i := pos + 1; i < len(steps) && steps[i].Continuation; i++ {
+		steps[i].AlbumRef = ref
+	}
+	var err error
+	delivery.StepsJSON, err = encodeSteps(steps)
+	return err
+}
+
 // replaceStep 保留前后步骤；当前项没有剩余媒体时直接推进。
 func replaceStep(delivery *Delivery, steps, remaining []deliveryStep) error {
 	if len(remaining) == 0 {
@@ -532,6 +588,11 @@ func replaceStep(delivery *Delivery, steps, remaining []deliveryStep) error {
 		return nil
 	}
 	pos := delivery.Position
+	splitAlbum := pos+1 < len(steps) && steps[pos+1].Continuation
+	for i := range remaining {
+		remaining[i].AlbumRef = steps[pos].AlbumRef
+		remaining[i].Continuation = steps[pos].Continuation || steps[pos].AlbumRef != "" || i > 0 && splitAlbum
+	}
 	steps = append(append(steps[:pos:pos], remaining...), steps[pos+1:]...)
 	var err error
 	delivery.StepsJSON, err = encodeSteps(steps)
