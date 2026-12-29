@@ -1,6 +1,6 @@
 # 打包与发布自己的插件
 
-按[开发指南](development.md)准备环境后，验证并生成本地归档：
+按[开发指南](README.md)准备环境后，验证并生成本地归档：
 
 ```fish
 go build ./...
@@ -15,7 +15,7 @@ alonabot pack . --target linux/amd64 --out bin
 
 ## 准备版本
 
-1. 核对[工程身份](development.md)，尤其是 `plugin.yaml` 身份和 `source: github.com/<owner>/<repo>`。
+1. 核对[工程身份](README.md)，尤其是 `plugin.yaml` 身份和 `source: github.com/<owner>/<repo>`。
 2. 设置 `plugin.yaml` 版本。添加对应的 `changelog/<版本>/en-US.md`、`zh-CN.md`，记录实际变更。先写一个版本标题，再写变更分类标题。遵循 [Core 更新日志约定](https://github.com/AlonaBot/AlonaBot/blob/main/changelog/README.zh-CN.md)，PR 链接放条目末尾，有用户操作要求时写明。
 3. 按[贡献流程](../../CONTRIBUTING.zh-CN.md)审阅并合并。启用 GitHub Actions，允许 Release job 写入仓库内容。
 4. 获维护者授权后，在发行 commit 创建并推送匹配标签：
