@@ -8,7 +8,7 @@ func TestPublishesTelegraphUsesSubscriptionSetting(t *testing.T) {
 		setting Subscription
 		want    bool
 	}{
-		{name: "enabled pending migration", setting: Subscription{Telegraph: true, TelegraphPending: true}, want: true},
+		{name: "enabled pending migration", setting: Subscription{Telegraph: true, TelegraphPending: true}, want: false},
 		{name: "enabled confirmed", setting: Subscription{Telegraph: true}, want: true},
 		{name: "disabled", setting: Subscription{TelegraphPending: true}, want: false},
 	} {

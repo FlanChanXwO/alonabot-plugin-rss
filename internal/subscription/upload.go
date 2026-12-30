@@ -91,14 +91,11 @@ func upload(ctx context.Context, item Media, settings Settings) (source message.
 	return ref.Source(), mime, nil
 }
 
-// mediaSegment 保留 WebP 的文件发送方式，超限原图按文件上传。
+// mediaSegment 将 WebP 保留为照片，避免 Telegram 把 WebP 文件识别成贴纸。
 func mediaSegment(item Media, source message.MediaSource, mime string, asFile bool) message.Segment {
 	switch item.Type {
 	case mediaImage, mediaAnimation:
-		if mime == "image/webp" {
-			return message.FileSegment{Source: source, Filename: "rss-image.webp", MIME: mime}
-		}
-		if !asFile {
+		if !asFile || mime == "image/webp" {
 			return message.ImageSegment{Source: source}
 		}
 	case mediaVideo:

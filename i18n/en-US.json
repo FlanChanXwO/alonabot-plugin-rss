@@ -52,7 +52,7 @@
     "tag_waiting": "Finish or cancel the pending tag entry first.",
     "tag_command": "Tag entry cancelled. Please send the command again.",
     "panel": "Delivery: {state}\nRefresh interval: {minutes} min\nTelegraph: {telegraph}\nTags: {tags}\nLast successful fetch: {fetch}\nLast error: {error}",
-    "telegraph_pending": "Pending confirmation (not publishing)"
+    "telegraph_pending": "Pending confirmation. Select “Enable public pages” to publish. No token required in settings."
   },
   "metadata": {
     "name": "RSS",

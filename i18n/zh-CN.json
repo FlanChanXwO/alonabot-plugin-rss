@@ -52,7 +52,7 @@
     "tag_waiting": "正在等待标签，请先完成或取消。",
     "tag_command": "已退出标签设置，请重新发送命令。",
     "panel": "推送状态：{state}\n刷新间隔：{minutes} 分钟\nTelegraph：{telegraph}\n标签：{tags}\n最近成功抓取：{fetch}\n最近错误：{error}",
-    "telegraph_pending": "待确认（当前不发布）"
+    "telegraph_pending": "待确认（点击「开启公开阅读页」后生效，无需填写令牌）"
   },
   "metadata": {
     "name": "RSS",

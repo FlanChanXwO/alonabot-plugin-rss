@@ -46,7 +46,7 @@ type Subscription struct {
 }
 
 // PublishesTelegraph 报告该订阅是否允许发布和展示公开阅读页。
-func (s Subscription) PublishesTelegraph() bool { return s.Telegraph }
+func (s Subscription) PublishesTelegraph() bool { return s.Telegraph && !s.TelegraphPending }
 
 // Entry 保存源内去重标识，仍需投递时保留完整内容。
 type Entry struct {
