@@ -48,7 +48,7 @@ func TestRSSCommands(t *testing.T) {
 	defer server.Close()
 	p := New()
 	clock := plugintest.NewClock(time.Now().Add(time.Hour))
-	h := plugintest.New(t).Plugin(p).Config(p, `{"refresh_minutes":1}`).WithClock(clock).Start()
+	h := plugintest.New(t).Plugin(p).Config(p, `{"subscription":{"refresh_minutes":1}}`).WithClock(clock).Start()
 	user := plugintest.User{ID: "reader"}
 	chat := plugintest.Private(user.ID)
 	// 未填写尾参时由业务返回用法，而不是被 SDK 拦截；目标频道仍参与鉴权。
@@ -71,7 +71,15 @@ func TestRSSCommands(t *testing.T) {
 	if len(settings.Sends) != 1 {
 		t.Fatalf("settings sends: %+v", settings)
 	}
-	paused := h.Click(user, settings.Sends[0], "rss.pause")
+	enabled := h.Click(user, settings.Sends[0], "rss.telegraph")
+	if len(enabled.Sends) != 1 || !strings.Contains(enabled.Sends[0].Text(), "Telegraph: On") {
+		t.Fatalf("enable public pages: %+v", enabled)
+	}
+	disabled := h.Click(user, enabled.Sends[0], "rss.telegraph")
+	if len(disabled.Sends) != 1 || !strings.Contains(disabled.Sends[0].Text(), "Telegraph: Off") {
+		t.Fatalf("disable public pages: %+v", disabled)
+	}
+	paused := h.Click(user, disabled.Sends[0], "rss.pause")
 	if len(paused.Sends) != 1 || !strings.Contains(paused.Sends[0].Text(), "Paused") {
 		t.Fatalf("pause callback: %+v", paused)
 	}

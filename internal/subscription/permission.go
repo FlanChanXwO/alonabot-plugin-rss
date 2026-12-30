@@ -118,7 +118,7 @@ func allowedUser(c Invocation) error {
 	if err != nil {
 		return err
 	}
-	allowed := c.Config().Strings("allowed_users")
+	allowed := c.Config().Strings("subscription.allowed_users")
 	if len(allowed) > 0 && !slices.Contains(allowed, c.User()) && !slices.Contains(allowed, user) {
 		return fmt.Errorf("user is not allowed to manage RSS")
 	}

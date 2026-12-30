@@ -188,7 +188,7 @@ func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 			if next == nil {
 				if sub.SkipThrough > sub.Cursor {
 					sub.Cursor = sub.SkipThrough
-					if err = db.Save(&sub).Error; err != nil {
+					if err = db.Model(&sub).Update("cursor", sub.Cursor).Error; err != nil {
 						return err
 					}
 				}
@@ -196,7 +196,7 @@ func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 			}
 			if sub.BatchThrough <= sub.Cursor {
 				sub.BatchThrough = through
-				if err = db.Save(&sub).Error; err != nil {
+				if err = db.Model(&sub).Update("batch_through", sub.BatchThrough).Error; err != nil {
 					return err
 				}
 			}
@@ -209,7 +209,7 @@ func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 			}
 			catalog = deliveryCatalog(ctx, sub.Session)
 			var steps []deliveryStep
-			if len(media) > maxAlbumMedia && sub.Telegraph && next.TelegraphURL != "" {
+			if len(media) > maxAlbumMedia && sub.PublishesTelegraph() && next.TelegraphURL != "" {
 				steps = []deliveryStep{{Text: true, ReadingPage: true}}
 			} else {
 				media = probeMedia(ctx, settings, next.ID, media)
@@ -352,7 +352,7 @@ func deliveryBody(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscrip
 			}
 			return body.Text, keys, nil
 		}
-		if !sub.Telegraph || entry.TelegraphURL == "" || settings.PreviewCharacters == 0 {
+		if !sub.PublishesTelegraph() || entry.TelegraphURL == "" || settings.PreviewCharacters == 0 {
 			return nil, nil, nil
 		}
 		settings.PreviewCharacters = 0
@@ -665,7 +665,7 @@ func DeliveryState(ctx context.Context, id uint) (Delivery, bool, error) {
 
 // prepareReadingPage 仅在首次确有阅读页需求时调用外部服务，失败状态随条目保存。
 func prepareReadingPage(ctx context.Context, db *gorm.DB, s Settings, sub Subscription, entry *Entry, mediaCount int) error {
-	if !sub.Telegraph || entry.TelegraphAttempted || (s.TelegraphToken == "" && s.TelegraphAccount == "") || (len([]rune(plainHTML(entry.Body))) <= s.PreviewCharacters && mediaCount <= maxAlbumMedia) {
+	if !sub.PublishesTelegraph() || entry.TelegraphAttempted || (len([]rune(plainHTML(entry.Body))) <= s.PreviewCharacters && mediaCount <= maxAlbumMedia) {
 		return nil
 	}
 	page, err := publish(ctx, s, *entry)

@@ -98,31 +98,28 @@ print(f"Exported {len(rows)} feeds to {output}")
 
 ## 配置
 
-在 Core 的插件配置页面修改；开发模式可编辑忽略的数据目录下插件 config.json。字段以 [schema](../../plugin_config_schema.json) 为准。
+想把 Pixiv 多图作品合成一条消息，发送 `/set`，选择订阅并点「开启公开阅读页」。长文和超过 10 项媒体的作品将发布到 Telegraph，任何拿到链接的人都能阅读。首次发布时插件会自动创建账号并保存令牌。关闭后，已发布的页面仍可访问。
 
-| 字段 | 默认值与用途 |
+新版会自动迁移旧配置。原先勾选了 Telegraph 但没有配置账号或令牌的订阅会显示「待确认」，继续按原方式发送。点旧版消息里的 Telegraph 按钮会刷新面板，在新面板中选择是否开启。已有发布账号的订阅沿用原开关。
+
+在 Core 的插件配置页可调整以下四组[设置](../../plugin_config_schema.json)。
+
+| 分组 | 可调整的内容 |
 | --- | --- |
-| refresh_minutes | 10，默认刷新／投递间隔 |
-| max_media_mb | 单个媒体下载上限，默认 48 MiB，整数 1–100。Telegram 官方 Bot API 最多上传 50 MB，只有使用自建 Bot API 服务时才需要调大。Core 单个媒体上限为 100 MiB。 |
-| preview_characters | 400，预览字符数；0 关闭预览 |
-| message_template | 空时使用内置模板 |
-| message_format | html，可改 markdown |
-| user_agent | AlonaBot-RSS/0.1.0 |
-| proxy_url | 空，可配置 HTTP／HTTPS／SOCKS5 代理 |
-| allowed_users | 空列表；按目标权限开放。可填平台用户 ID 或 telegram:用户ID |
-| telegraph_token | 可选 secret，使用已有账号 |
-| telegraph_account | 空时关闭自动建号；填写账号短名后创建并保存 token |
-| telegraph_author_name、telegraph_author_url | 阅读页作者 |
+| 订阅与权限 `subscription` | `refresh_minutes` 只影响新订阅，默认 10 分钟。`allowed_users` 可填平台或 SDK 用户 ID，留空沿用会话权限。 |
+| 推送内容 `message` | `preview_characters` 默认 400 字，填 0 隐藏预览。`format` 支持 HTML 和 Markdown。`template` 留空时使用内置排版。 |
+| 网络与下载 `network` | `max_media_mb` 默认 48 MiB。`proxy_url` 支持 HTTP、HTTPS 和 SOCKS5。`user_agent` 用于请求源和媒体。 |
+| Telegraph 阅读页 `telegraph` | 如需改用已有账号或自定义署名，开启 `custom`。`token` 优先于自动建号，`account` 仅用于新建账号。`author_name` 和 `author_url` 控制公开署名。 |
 
-配置涉及宿主机的 RSS／媒体网络访问；私有 RSSHub 和内网源可访问。多人使用时通过 allowed_users 收紧使用者。凭据留在配置中，避免将带密钥的源地址、错误或导出文件发到公开会话。
+插件能访问宿主机可达的内网源。多人使用时通过 `subscription.allowed_users` 限制使用者，避免公开带密钥的源地址和私有内容。
 
 ## 模板与媒体
 
 单图、GIF、视频和独立文字推送在正文下方显示「原文」与「设置」。点「设置」会重新检查权限并另发面板，原推送保留。从列表打开设置仍在原消息内操作。相册只在首项说明末尾显示「原文」链接。没有原文地址时省略该入口，HTTP 地址用正文链接，HTTPS 地址可用按钮。自定义模板沿用这些规则。
 
-媒体说明的加粗、链接和折叠引用需要声明了 `telegram.html` 格式的 Telegram 适配器，且 `message_format` 为 `html`。旧版适配器和其他平台的媒体说明为纯文本，末尾附完整网址，按钮只有「设置」。`markdown` 模板的媒体说明也按纯文本发送，独立正文保留格式。
+媒体说明的加粗、链接和折叠引用需要声明了 `telegram.html` 格式的 Telegram 适配器，且 `message.format` 为 `html`。旧版适配器和其他平台的媒体说明为纯文本，末尾附完整网址，按钮只有「设置」。`markdown` 模板的媒体说明也按纯文本发送，独立正文保留格式。
 
-默认 HTML 将来源加粗，标题链接到原文，预览放进可折叠引用。多图阅读页的标题直达 Telegraph，普通长文另显示「阅读全文」，末尾显示标签。Markdown 保留普通预览。标题取自正文开头时（X 的推文常见），用正文首行作标题，预览只放其余内容，比较时忽略空白和冒号。标题被截断且首行超过 `preview_characters` 时保留原标题。没有标题的条目同样取正文首行。其余正文按 `preview_characters` 取预览。
+默认 HTML 将来源加粗，标题链接到原文，预览放进可折叠引用。多图阅读页的标题直达 Telegraph，普通长文另显示「阅读全文」，末尾显示标签。Markdown 保留普通预览。标题取自正文开头时（X 的推文常见），用正文首行作标题，预览只放其余内容，比较时忽略空白和冒号。标题被截断且首行超过 `message.preview_characters` 时保留原标题。没有标题的条目同样取正文首行。其余正文按 `message.preview_characters` 取预览。
 
 自定义模板使用 Go `text/template`，可用字段为 `SourceTitle`、`ContentTitle`、`RawLink`、`PreviewText`、`Tags`、`TelegraphURL`、`EnableTelegraph`。插值按 HTML 或 Markdown 转义，模板语法错误会阻止激活。HTML 支持 Telegram 的常用标签，包括 `<blockquote>`、`<blockquote expandable>` 和 `<tg-spoiler>`；`<br>`、`<p>`、`<div>` 转为换行，其他标签只保留文字。例如，只在有预览时添加普通引用。
 
@@ -136,11 +133,11 @@ print(f"Exported {len(rows)} feeds to {output}")
 
 说明超过 1024 个 UTF-16 码元时，有 Telegraph 阅读页就先去掉预览。仍然超长或没有阅读页时，正文在媒体之后单独发送。
 
-新建订阅和 OPML 新导入的订阅默认关闭 Telegraph。升级和重复订阅保留原开关。首次配置 `telegraph_account` 或 `telegraph_token` 前，请用 `/set` 逐项核对哪些订阅可以公开发布。开启后，正文超过预览字数或媒体超过十项时可生成阅读页。超过十项媒体且发布成功时只发一条消息，默认模板的标题链接到阅读页，保留原文入口。未配置或发布失败时按原方式发送媒体。自定义模板保留原写法。关闭的订阅即使与其他订阅共享同一条目，`TelegraphURL` 也为空，`EnableTelegraph` 为假。关闭开关不会删除已公开的页面。
+新建和 OPML 新导入的订阅默认关闭 Telegraph。开启后，正文超过预览字数或媒体超过 10 项时会发布阅读页。媒体超过 10 项且发布成功时只发一条消息，默认模板的标题直达阅读页，另保留原文入口。发布失败时按原方式发送媒体。关闭或待确认的订阅即使与其他订阅共享条目，模板中的 `TelegraphURL` 也为空，`EnableTelegraph` 为假。
 
 已知平台限制会提前应用。平台明确拒绝且尚未送达时，依次去掉按钮并补上原文链接、使用带完整网址的纯文本、去掉媒体说明并在末尾发送正文。QQ 的媒体说明和 OneBot 11 的正文直接使用纯文本。OneBot 11 的文件另发正文。
 
-Telegram 图片上限为 10 MB。图片因大小或尺寸被明确拒绝时，插件改发一次原图文件。文件也被拒绝就跳过该项，保留正文。下载按 `max_media_mb` 限制大小，每个文件最多下载 5 分钟，并受框架调用 Context 的期限约束。
+Telegram 图片上限为 10 MB。图片因大小或尺寸被明确拒绝时，插件改发一次原图文件。文件也被拒绝就跳过该项，保留正文。下载按 `network.max_media_mb` 限制大小，每个文件最多下载 5 分钟，并受框架调用 Context 的期限约束。
 
 ## 检查投递
 

@@ -41,8 +41,8 @@
     "back_list": "返回列表",
     "pause": "暂停推送",
     "resume": "恢复推送",
-    "enable_telegraph": "开启 Telegraph",
-    "disable_telegraph": "关闭 Telegraph",
+    "enable_telegraph": "开启公开阅读页",
+    "disable_telegraph": "关闭公开阅读页",
     "on": "已开启",
     "off": "已关闭",
     "interval": "刷新间隔",
@@ -51,62 +51,85 @@
     "clear_tags": "清空标签",
     "tag_waiting": "正在等待标签，请先完成或取消。",
     "tag_command": "已退出标签设置，请重新发送命令。",
-    "panel": "推送状态：{state}\n刷新间隔：{minutes} 分钟\nTelegraph：{telegraph}\n标签：{tags}\n最近成功抓取：{fetch}\n最近错误：{error}"
+    "panel": "推送状态：{state}\n刷新间隔：{minutes} 分钟\nTelegraph：{telegraph}\n标签：{tags}\n最近成功抓取：{fetch}\n最近错误：{error}",
+    "telegraph_pending": "待确认（当前不发布）"
   },
   "metadata": {
     "name": "RSS",
     "description": "RSS 订阅与媒体推送"
   },
   "config": {
-    "refresh_minutes": {
-      "description": "新建订阅的默认刷新间隔（分钟）",
-      "hint": "已有订阅保留各自的刷新间隔。"
+    "subscription": {
+      "description": "订阅与权限",
+      "items": {
+        "refresh_minutes": {
+          "description": "默认刷新间隔（分钟）",
+          "hint": "仅对新订阅生效。"
+        },
+        "allowed_users": {
+          "description": "允许使用的用户",
+          "hint": "填写平台或 SDK 用户 ID。留空时沿用会话权限。"
+        }
+      }
     },
-    "max_media_mb": {
-      "description": "单个媒体文件的最大下载大小（MiB）",
-      "hint": "Telegram 托管 Bot API 支持最大 50 MiB。"
+    "message": {
+      "description": "推送内容",
+      "items": {
+        "preview_characters": {
+          "description": "预览字数",
+          "hint": "填 0 隐藏正文预览。"
+        },
+        "format": {
+          "description": "消息格式",
+          "labels": [
+            "HTML",
+            "Markdown"
+          ]
+        },
+        "template": {
+          "description": "自定义模板",
+          "hint": "留空使用内置排版。Go 模板示例 {{.ContentTitle}} {{.RawLink}}"
+        }
+      }
     },
-    "preview_characters": {
-      "description": "文章预览的字符数",
-      "hint": "设为 0 可关闭文章预览。"
+    "network": {
+      "description": "网络与下载",
+      "items": {
+        "max_media_mb": {
+          "description": "单文件下载上限（MiB）",
+          "hint": "使用 Telegram 官方托管服务时建议保留默认的 48 MiB。"
+        },
+        "proxy_url": {
+          "description": "代理地址",
+          "hint": "支持 HTTP、HTTPS 和 SOCKS5，适用于订阅源、媒体和 Telegraph。"
+        },
+        "user_agent": {
+          "description": "请求标识（User-Agent）"
+        }
+      }
     },
-    "message_template": {
-      "description": "消息文本的可选 Go 模板",
-      "hint": "留空使用内置排版。"
-    },
-    "message_format": {
-      "description": "消息模板格式",
-      "labels": [
-        "HTML",
-        "Markdown"
-      ]
-    },
-    "user_agent": {
-      "description": "RSS 与媒体请求使用的 HTTP User-Agent",
-      "hint": "抓取订阅源和媒体时发送。"
-    },
-    "proxy_url": {
-      "description": "RSS、媒体和 Telegraph 请求使用的代理 URL",
-      "hint": "支持 http、https 和 socks5。"
-    },
-    "allowed_users": {
-      "description": "允许使用插件的平台用户 ID 或 SDK 用户 ID",
-      "hint": "留空时沿用目标权限检查。"
-    },
-    "telegraph_token": {
-      "description": "Telegraph 访问令牌",
-      "hint": "优先使用令牌。"
-    },
-    "telegraph_account": {
-      "description": "自动创建 Telegraph 账号时使用的账号名",
-      "hint": "留空可关闭自动创建。"
-    },
-    "telegraph_author_name": {
-      "description": "Telegraph 作者名称"
-    },
-    "telegraph_author_url": {
-      "description": "Telegraph 作者链接",
-      "hint": "留空时不显示作者链接。"
+    "telegraph": {
+      "description": "Telegraph 阅读页",
+      "items": {
+        "custom": {
+          "description": "自定义账号与署名",
+          "hint": "在 /set 中按订阅开启公开阅读页。默认首次发布时自动创建账号。"
+        },
+        "token": {
+          "description": "已有账号令牌",
+          "hint": "留空使用插件自动管理的账号。"
+        },
+        "account": {
+          "description": "账号短名",
+          "hint": "仅在创建账号时使用，留空使用 AlonaBot RSS。"
+        },
+        "author_name": {
+          "description": "作者名称"
+        },
+        "author_url": {
+          "description": "作者链接"
+        }
+      }
     }
   }
 }

@@ -1,97 +1,138 @@
 {
-  "refresh_minutes": {
-    "type": "int",
-    "description": "Default refresh interval in minutes",
-    "default": 10,
-    "hint": "Used for newly created subscriptions. Existing subscriptions keep their own interval.",
-    "slider": {
-      "min": 1,
-      "max": 1440,
-      "step": 1
+  "subscription": {
+    "type": "object",
+    "description": "Subscriptions and access",
+    "items": {
+      "refresh_minutes": {
+        "type": "int",
+        "description": "Default refresh interval (minutes)",
+        "hint": "Applies to new subscriptions only.",
+        "default": 10,
+        "slider": {
+          "min": 1,
+          "max": 1440,
+          "step": 1
+        }
+      },
+      "allowed_users": {
+        "type": "list",
+        "description": "Allowed users",
+        "hint": "Enter platform or SDK user IDs. Leave blank to use conversation permissions.",
+        "default": []
+      }
     }
   },
-  "max_media_mb": {
-    "type": "int",
-    "description": "Download limit per media item in MiB. Telegram's hosted Bot API accepts uploads up to 50 MB. Raise this only for a self-hosted Bot API server. Core allows up to 100 MiB per item.",
-    "default": 48,
-    "hint": "Hosted Telegram Bot API supports up to 50 MiB.",
-    "slider": {
-      "min": 1,
-      "max": 100,
-      "step": 1
+  "message": {
+    "type": "object",
+    "description": "Messages",
+    "items": {
+      "preview_characters": {
+        "type": "int",
+        "description": "Preview length (characters)",
+        "hint": "Set to 0 to hide the preview.",
+        "default": 400,
+        "slider": {
+          "min": 0,
+          "max": 10000,
+          "step": 100
+        }
+      },
+      "format": {
+        "type": "string",
+        "description": "Format",
+        "labels": [
+          "HTML",
+          "Markdown"
+        ],
+        "options": [
+          "html",
+          "markdown"
+        ],
+        "default": "html"
+      },
+      "template": {
+        "type": "text",
+        "description": "Custom template",
+        "hint": "Leave blank for the built-in layout. Go template example: {{.ContentTitle}} {{.RawLink}}",
+        "default": "",
+        "editor_mode": true,
+        "editor_language": "go-template"
+      }
     }
   },
-  "preview_characters": {
-    "type": "int",
-    "description": "Article preview characters; zero disables previews",
-    "default": 400,
-    "hint": "Set to 0 to disable article previews.",
-    "slider": {
-      "min": 0,
-      "max": 10000,
-      "step": 100
+  "network": {
+    "type": "object",
+    "description": "Network and downloads",
+    "items": {
+      "max_media_mb": {
+        "type": "int",
+        "description": "Download limit per file (MiB)",
+        "hint": "For Telegram’s hosted Bot API, keep the default of 48 MiB.",
+        "default": 48,
+        "slider": {
+          "min": 1,
+          "max": 100,
+          "step": 1
+        }
+      },
+      "proxy_url": {
+        "type": "string",
+        "description": "Proxy URL",
+        "hint": "HTTP, HTTPS or SOCKS5 for feeds, media and Telegraph.",
+        "default": ""
+      },
+      "user_agent": {
+        "type": "string",
+        "description": "User-Agent",
+        "default": "AlonaBot-RSS/0.1.0"
+      }
     }
   },
-  "message_template": {
-    "type": "text",
-    "description": "Optional Go text/template, with SourceTitle, ContentTitle, RawLink, PreviewText, TelegraphURL, EnableTelegraph and Tags",
-    "default": "",
-    "hint": "Leave empty to use the built-in layout.",
-    "editor_mode": true,
-    "editor_language": "go-template"
-  },
-  "message_format": {
-    "type": "string",
-    "description": "Template format",
-    "options": [
-      "html",
-      "markdown"
-    ],
-    "default": "html",
-    "labels": [
-      "HTML",
-      "Markdown"
-    ]
-  },
-  "user_agent": {
-    "type": "string",
-    "description": "RSS and media HTTP User-Agent",
-    "default": "AlonaBot-RSS/0.1.0",
-    "hint": "Sent when fetching feeds and media."
-  },
-  "proxy_url": {
-    "type": "string",
-    "description": "Optional HTTP, HTTPS or SOCKS5 proxy for RSS, media and Telegraph",
-    "default": "",
-    "hint": "Supports http, https and socks5 URLs."
-  },
-  "allowed_users": {
-    "type": "list",
-    "description": "Allowed platform user IDs or SDK user IDs; empty permits users with target permissions",
-    "default": [],
-    "hint": "Empty allows users who already have target permissions."
-  },
-  "telegraph_token": {
-    "type": "string",
-    "description": "Optional Telegraph access token",
-    "secret": true,
-    "hint": "Takes precedence over the account name."
-  },
-  "telegraph_account": {
-    "type": "string",
-    "description": "Create and persist a Telegraph account when no token is configured; empty disables creation",
-    "default": "",
-    "hint": "Empty disables automatic Telegraph account creation."
-  },
-  "telegraph_author_name": {
-    "type": "string",
-    "description": "Telegraph author name",
-    "default": "AlonaBot RSS"
-  },
-  "telegraph_author_url": {
-    "type": "string",
-    "description": "Optional Telegraph author URL",
-    "default": "",
-    "hint": "Leave empty to omit the author link."
+  "telegraph": {
+    "type": "object",
+    "description": "Telegraph reading pages",
+    "items": {
+      "custom": {
+        "type": "bool",
+        "description": "Customize account and byline",
+        "hint": "Enable public pages per subscription with /set. By default, the plugin creates an account on first use.",
+        "default": false,
+        "obvious_hint": true
+      },
+      "token": {
+        "type": "string",
+        "description": "Existing account token",
+        "hint": "Leave blank to use the account managed by the plugin.",
+        "secret": true,
+        "condition": {
+          "custom": true
+        }
+      },
+      "account": {
+        "type": "string",
+        "description": "Account short name",
+        "hint": "Only used when creating an account. Defaults to AlonaBot RSS.",
+        "default": "",
+        "condition": {
+          "custom": true
+        }
+      },
+      "author_name": {
+        "type": "string",
+        "description": "Author name",
+        "default": "AlonaBot RSS",
+        "condition": {
+          "custom": true
+        }
+      },
+      "author_url": {
+        "type": "string",
+        "description": "Author link",
+        "default": "",
+        "condition": {
+          "custom": true
+        }
+      }
+    }
   }
 }

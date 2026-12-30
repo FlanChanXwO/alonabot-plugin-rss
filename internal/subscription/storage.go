@@ -29,20 +29,24 @@ type Source struct {
 
 // Subscription 保存目标独立设置与条目游标。
 type Subscription struct {
-	ID              uint   `gorm:"primaryKey"`
-	Instance        string `gorm:"uniqueIndex:target_source"`
-	Session         string `gorm:"uniqueIndex:target_source"`
-	SourceID        uint   `gorm:"uniqueIndex:target_source"`
-	Tags            string
-	Paused          bool
-	Telegraph       bool
-	IntervalMinutes int
-	Cursor          uint
-	NextDelivery    time.Time
-	PauseAfter      uint // 暂停前已经发现的条目上界，其未决投递继续保留。
-	SkipThrough     uint // 暂停期间发现的条目上界，恢复后跳过该区间。
-	BatchThrough    uint // 本轮投递已经发现的条目上界，积压条目共享一次投递间隔。
+	ID               uint   `gorm:"primaryKey"`
+	Instance         string `gorm:"uniqueIndex:target_source"`
+	Session          string `gorm:"uniqueIndex:target_source"`
+	SourceID         uint   `gorm:"uniqueIndex:target_source"`
+	Tags             string
+	Paused           bool
+	Telegraph        bool
+	TelegraphPending bool // 旧版已勾选但未配置发布账号，等待在订阅中确认。
+	IntervalMinutes  int
+	Cursor           uint
+	NextDelivery     time.Time
+	PauseAfter       uint // 暂停前已经发现的条目上界，其未决投递继续保留。
+	SkipThrough      uint // 暂停期间发现的条目上界，恢复后跳过该区间。
+	BatchThrough     uint // 本轮投递已经发现的条目上界，积压条目共享一次投递间隔。
 }
+
+// PublishesTelegraph 报告该订阅是否允许发布和展示公开阅读页。
+func (s Subscription) PublishesTelegraph() bool { return s.Telegraph && !s.TelegraphPending }
 
 // Entry 保存可在重启后继续投递的完整条目。
 type Entry struct {
@@ -87,8 +91,14 @@ func database(ctx context.Context) (*gorm.DB, error) {
 }
 
 // Migrate 创建插件自有表，连接生命周期由 SDK 管理。
-func Migrate(ctx context.Context, db *gorm.DB) error {
-	return db.WithContext(ctx).AutoMigrate(&Source{}, &Subscription{}, &Entry{}, &Delivery{}, &Destination{})
+func Migrate(ctx context.Context, db *gorm.DB, settings Settings) error {
+	db = db.WithContext(ctx)
+	if err := db.AutoMigrate(&Source{}, &Subscription{}, &Entry{}, &Delivery{}, &Destination{}); err != nil {
+		return err
+	}
+	// 只有旧行的新列为 NULL。后续修改账号或重启都不改变已确认的选择。
+	missing := settings.TelegraphAccount == "" && settings.TelegraphToken == ""
+	return db.Model(&Subscription{}).Where("telegraph_pending IS NULL").Update("telegraph_pending", gorm.Expr("telegraph AND ?", missing)).Error
 }
 
 // latestEntryID 只读指定源的最大条目编号，空源返回零。

@@ -57,15 +57,15 @@ func telegraphToken(ctx context.Context, s Settings) (string, error) {
 	if s.TelegraphToken != "" {
 		return s.TelegraphToken, nil
 	}
-	if s.TelegraphAccount == "" {
-		return "", nil
-	}
 	token, ok, err := kv.Get(ctx, telegraphTokenKey)
 	if err != nil {
 		return "", err
 	}
 	if ok {
 		return string(token), nil
+	}
+	if s.TelegraphAccount == "" {
+		s.TelegraphAccount = defaultTelegraphName
 	}
 	var account struct {
 		Token string `json:"access_token"`
@@ -140,7 +140,7 @@ func telegraphContent(body, link string) ([]byte, error) {
 // publish 取得账号令牌后发布条目阅读页，返回页面地址或原始错误。
 func publish(ctx context.Context, s Settings, entry Entry) (string, error) {
 	token, err := telegraphToken(ctx, s)
-	if err != nil || token == "" {
+	if err != nil {
 		return "", err
 	}
 	content, err := telegraphContent(entry.Body, entry.Link)

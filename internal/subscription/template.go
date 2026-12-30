@@ -83,7 +83,7 @@ type rendered struct {
 // render 按当前模板和订阅设置渲染正文及媒体说明，并转义插入的文本。
 func render(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscription, settings Settings, readingPage bool) (rendered, error) {
 	// 同源条目共享阅读页，关闭的订阅也要对自定义模板隐藏地址。
-	if !sub.Telegraph {
+	if !sub.PublishesTelegraph() {
 		entry.TelegraphURL = ""
 	}
 	title, body := splitTitle(entry.Title, plainHTML(entry.Body), settings.PreviewCharacters)
@@ -140,7 +140,7 @@ func render(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscription, 
 		result.Plain = result.Text.Text
 	}
 	result.Plain = captionLinks(result.Plain, entry.Link)
-	if sub.Telegraph {
+	if sub.PublishesTelegraph() {
 		result.Plain = captionLinks(result.Plain, entry.TelegraphURL)
 	}
 	return result, nil
