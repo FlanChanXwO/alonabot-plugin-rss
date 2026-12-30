@@ -48,7 +48,7 @@ func TestRSSCommands(t *testing.T) {
 	defer server.Close()
 	p := New()
 	clock := plugintest.NewClock(time.Now().Add(time.Hour))
-	h := plugintest.New(t).Plugin(p).Config(p, `{"subscription":{"refresh_minutes":1}}`).WithClock(clock).Start()
+	h := plugintest.New(t).Plugin(p).Config(p, `{"subscription":{"refresh_minutes":1},"telegraph":{"default_enabled":false}}`).WithClock(clock).Start()
 	user := plugintest.User{ID: "reader"}
 	chat := plugintest.Private(user.ID)
 	// 未填写尾参时由业务返回用法，而不是被 SDK 拦截；目标频道仍参与鉴权。
@@ -209,9 +209,10 @@ func TestTelegramAlbums(t *testing.T) {
 	chat := plugintest.Private(user.ID)
 	h.Text(chat, user, "/sub "+server.URL).RequireReply(t, "Subscribed [1] Feed")
 	panel := h.Text(chat, user, "/set 1")
-	if !strings.Contains(panel.Sends[0].Text(), "Telegraph: Off") {
+	if !strings.Contains(panel.Sends[0].Text(), "Telegraph: On") {
 		t.Fatal(panel.Sends[0].Text())
 	}
+	h.Click(user, panel.Sends[0], "rss.telegraph")
 	updated.Store(true)
 	h.Trigger(p, "rss.refresh")
 	h.Trigger(p, "rss.deliver")
@@ -250,5 +251,34 @@ func TestTelegramAlbums(t *testing.T) {
 			}
 			photo++
 		}
+	}
+}
+
+// TestLinkOnly 验证关闭预览时只发送原文链接，跳过模板、媒体下载和公开发布。
+func TestLinkOnly(t *testing.T) {
+	var updated atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/feed" || r.Method != http.MethodGet {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		extra := ""
+		if updated.Load() {
+			extra = `<item><guid>new</guid><title>Article</title><link>https://example.org/a?x=1&amp;y=2</link><description><![CDATA[` + strings.Repeat("文", 401) + `<img src="http://feed.invalid/photo.jpg">]]></description></item>`
+		}
+		_, _ = fmt.Fprintf(w, `<rss version="2.0"><channel><title>Feed</title>%s<item><guid>old</guid><title>Old</title></item></channel></rss>`, extra)
+	}))
+	defer server.Close()
+	p := New()
+	cfg := fmt.Sprintf(`{"message":{"preview":false,"template":"unused"},"network":{"proxy_mode":"custom","proxy_url":%q}}`, server.URL)
+	h := plugintest.New(t).Adapter("telegram").Plugin(p).Config(p, cfg).WithClock(plugintest.NewClock(time.Now().Add(time.Hour))).Start()
+	h.Text(plugintest.Private("1"), plugintest.User{ID: "1"}, "/sub http://feed.invalid/feed").RequireReply(t, "Subscribed [1] Feed")
+	updated.Store(true)
+	h.Trigger(p, "rss.refresh")
+	h.Trigger(p, "rss.deliver")
+	sends := h.TakeBackgroundSends()
+	if len(sends) != 1 || len(sends[0].Chain) != 1 || sends[0].Text() != "https://example.org/a?x=1&y=2" {
+		t.Fatalf("link-only delivery: %+v", sends)
 	}
 }

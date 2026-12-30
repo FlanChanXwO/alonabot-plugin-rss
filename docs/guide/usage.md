@@ -98,20 +98,20 @@ print(f"Exported {len(rows)} feeds to {output}")
 
 ## 配置
 
-想把 Pixiv 多图作品合成一条消息，发送 `/set`，选择订阅并点「开启公开阅读页」。长文和超过 10 项媒体的作品将发布到 Telegraph，任何拿到链接的人都能阅读。首次发布时插件会自动创建账号并保存令牌。关闭后，已发布的页面仍可访问。
+只想收到原文链接时，在「推送内容」中关闭「预览内容」。新投递只发链接，跳过模板、按钮、媒体和 Telegraph。缺少原文链接的条目会跳过并记录告警。已开始的投递沿用原步骤。
 
-新版会自动迁移旧配置。原先勾选了 Telegraph 但没有配置账号或令牌的订阅会显示「待确认」，继续按原方式发送。点旧版消息里的 Telegraph 按钮会刷新面板，在新面板中选择是否开启。已有发布账号的订阅沿用原开关。
+新订阅和 OPML 新导入项默认开启公开阅读页。任何拿到链接的人都能阅读。订阅私有源前，请先关闭「新订阅默认开启公开阅读页」。已有订阅通过 `/set` 单独调整，关闭后已发布的页面仍可访问。旧版显示「待确认」的订阅继续按原方式推送，点「开启公开阅读页」后生效。
 
 在 Core 的插件配置页可调整以下四组[设置](../../plugin_config_schema.json)。
 
 | 分组 | 可调整的内容 |
 | --- | --- |
-| 订阅与权限 `subscription` | `refresh_minutes` 只影响新订阅，默认 10 分钟。`allowed_users` 可填平台或 SDK 用户 ID，留空沿用会话权限。 |
-| 推送内容 `message` | `preview_characters` 默认 400 字，填 0 隐藏预览。`format` 支持 HTML 和 Markdown。`template` 留空时使用内置排版。 |
-| 网络与下载 `network` | `max_media_mb` 默认 48 MiB。`proxy_url` 支持 HTTP、HTTPS 和 SOCKS5。`user_agent` 用于请求源和媒体。 |
-| Telegraph 阅读页 `telegraph` | 如需改用已有账号或自定义署名，开启 `custom`。`token` 优先于自动建号，`account` 仅用于新建账号。`author_name` 和 `author_url` 控制公开署名。 |
+| 订阅 `subscription` | `refresh_minutes` 只影响新订阅，默认 10 分钟。订阅管理沿用会话权限。 |
+| 推送内容 `message` | `preview` 默认开启。开启时可选 HTML 或 Markdown 格式 `format`，自定义模板 `template` 留空时使用内置排版。 |
+| 网络与下载 `network` | `proxy_mode` 默认继承 Core（`core`），也可直连（`none`）或使用代理（`custom`）。选择使用代理时填写 `proxy_url`，支持 HTTP、HTTPS 和 SOCKS5。`max_media_mb` 默认 48 MiB，`user_agent` 用于请求源和媒体。 |
+| Telegraph 阅读页 `telegraph` | `default_enabled` 控制新订阅的默认值。`token` 可填已有账号令牌，留空时插件首次发布会自动创建账号并保存令牌。 |
 
-插件能访问宿主机可达的内网源。多人使用时通过 `subscription.allowed_users` 限制使用者，避免公开带密钥的源地址和私有内容。
+升级时，原预览字数为 0 的配置转为仅链接，正数转为开启预览。已有代理地址转为「使用代理」。原先使用插件用户白名单的管理员，请在 Core 中设置访问权限。
 
 ## 模板与媒体
 
@@ -119,7 +119,7 @@ print(f"Exported {len(rows)} feeds to {output}")
 
 媒体说明的加粗、链接和折叠引用需要声明了 `telegram.html` 格式的 Telegram 适配器，且 `message.format` 为 `html`。旧版适配器和其他平台的媒体说明为纯文本，末尾附完整网址，按钮只有「设置」。`markdown` 模板的媒体说明也按纯文本发送，独立正文保留格式。
 
-默认 HTML 将来源加粗，标题链接到原文，预览放进可折叠引用。多图阅读页的标题直达 Telegraph，普通长文另显示「阅读全文」，末尾显示标签。Markdown 保留普通预览。标题取自正文开头时（X 的推文常见），用正文首行作标题，预览只放其余内容，比较时忽略空白和冒号。标题被截断且首行超过 `message.preview_characters` 时保留原标题。没有标题的条目同样取正文首行。其余正文按 `message.preview_characters` 取预览。
+默认 HTML 将来源加粗，标题链接到原文，预览放进可折叠引用。多图阅读页的标题直达 Telegraph，普通长文另显示「阅读全文」，末尾显示标签。Markdown 保留普通预览。标题取自正文开头时（X 的推文常见），用正文首行作标题，预览只放其余内容，比较时忽略空白和冒号。标题被截断且首行超过 400 字时保留原标题。没有标题的条目同样取正文首行。其余正文最多预览 400 字。
 
 自定义模板使用 Go `text/template`，可用字段为 `SourceTitle`、`ContentTitle`、`RawLink`、`PreviewText`、`Tags`、`TelegraphURL`、`EnableTelegraph`。插值按 HTML 或 Markdown 转义，模板语法错误会阻止激活。HTML 支持 Telegram 的常用标签，包括 `<blockquote>`、`<blockquote expandable>` 和 `<tg-spoiler>`；`<br>`、`<p>`、`<div>` 转为换行，其他标签只保留文字。例如，只在有预览时添加普通引用。
 
@@ -133,7 +133,7 @@ print(f"Exported {len(rows)} feeds to {output}")
 
 说明超过 1024 个 UTF-16 码元时，有 Telegraph 阅读页就先去掉预览。仍然超长或没有阅读页时，正文在媒体之后单独发送。
 
-新建和 OPML 新导入的订阅默认关闭 Telegraph。开启后，正文超过预览字数或媒体超过 10 项时会发布阅读页。媒体超过 10 项且发布成功时只发一条消息，默认模板的标题直达阅读页，另保留原文入口。发布失败时按原方式发送媒体。关闭或待确认的订阅即使与其他订阅共享条目，模板中的 `TelegraphURL` 也为空，`EnableTelegraph` 为假。
+开启预览和 Telegraph 后，正文超过 400 字或媒体超过 10 项时会发布阅读页。媒体超过 10 项且发布成功时只发一条消息，默认模板的标题直达阅读页，另保留原文入口。发布失败时按原方式发送媒体。关闭或待确认的订阅即使与其他订阅共享条目，模板中的 `TelegraphURL` 也为空，`EnableTelegraph` 为假。
 
 已知平台限制会提前应用。平台明确拒绝且尚未送达时，依次去掉按钮并补上原文链接、使用带完整网址的纯文本、去掉媒体说明并在末尾发送正文。QQ 的媒体说明和 OneBot 11 的正文直接使用纯文本。OneBot 11 的文件另发正文。
 

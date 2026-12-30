@@ -60,24 +60,20 @@
   },
   "config": {
     "subscription": {
-      "description": "订阅与权限",
+      "description": "订阅",
       "items": {
         "refresh_minutes": {
           "description": "默认刷新间隔（分钟）",
           "hint": "仅对新订阅生效。"
-        },
-        "allowed_users": {
-          "description": "允许使用的用户",
-          "hint": "填写平台或 SDK 用户 ID。留空时沿用会话权限。"
         }
       }
     },
     "message": {
       "description": "推送内容",
       "items": {
-        "preview_characters": {
-          "description": "预览字数",
-          "hint": "填 0 隐藏正文预览。"
+        "preview": {
+          "description": "预览内容",
+          "hint": "关闭后只发送原文链接，跳过媒体和 Telegraph。"
         },
         "format": {
           "description": "消息格式",
@@ -95,13 +91,21 @@
     "network": {
       "description": "网络与下载",
       "items": {
-        "max_media_mb": {
-          "description": "单文件下载上限（MiB）",
-          "hint": "使用 Telegram 官方托管服务时建议保留默认的 48 MiB。"
+        "proxy_mode": {
+          "description": "代理",
+          "labels": [
+            "继承 Core",
+            "不使用代理",
+            "使用代理"
+          ]
         },
         "proxy_url": {
           "description": "代理地址",
           "hint": "支持 HTTP、HTTPS 和 SOCKS5，适用于订阅源、媒体和 Telegraph。"
+        },
+        "max_media_mb": {
+          "description": "单文件下载上限（MiB）",
+          "hint": "使用 Telegram 官方托管服务时建议保留默认的 48 MiB。"
         },
         "user_agent": {
           "description": "请求标识（User-Agent）"
@@ -111,13 +115,13 @@
     "telegraph": {
       "description": "Telegraph 阅读页",
       "items": {
-        "custom": {
-          "description": "自定义账号与署名",
-          "hint": "在 /set 中按订阅开启公开阅读页。默认首次发布时自动创建账号。"
+        "default_enabled": {
+          "description": "新订阅默认开启公开阅读页",
+          "hint": "正文超过 400 字或媒体超过 10 项时生成公开页面。已有订阅请通过 /set 调整。"
         },
         "token": {
-          "description": "已有账号令牌",
-          "hint": "留空使用插件自动管理的账号。"
+          "description": "账号令牌（可选）",
+          "hint": "留空时自动创建并复用账号。"
         },
         "account": {
           "description": "账号短名",

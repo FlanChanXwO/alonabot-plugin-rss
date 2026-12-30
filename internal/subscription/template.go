@@ -81,15 +81,15 @@ type rendered struct {
 }
 
 // render 按当前模板和订阅设置渲染正文及媒体说明，并转义插入的文本。
-func render(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscription, settings Settings, readingPage bool) (rendered, error) {
+func render(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscription, settings Settings, readingPage bool, previewLimit int) (rendered, error) {
 	// 同源条目共享阅读页，关闭的订阅也要对自定义模板隐藏地址。
 	if !sub.PublishesTelegraph() {
 		entry.TelegraphURL = ""
 	}
-	title, body := splitTitle(entry.Title, plainHTML(entry.Body), settings.PreviewCharacters)
+	title, body := splitTitle(entry.Title, plainHTML(entry.Body), previewLimit)
 	preview := []rune(body)
-	if len(preview) > settings.PreviewCharacters {
-		preview = preview[:settings.PreviewCharacters]
+	if len(preview) > previewLimit {
+		preview = preview[:previewLimit]
 	}
 	values := map[string]any{"SourceTitle": source.Title, "ContentTitle": title, "RawLink": entry.Link, "PreviewText": string(preview), "Tags": sub.Tags, "TelegraphURL": entry.TelegraphURL, "EnableTelegraph": entry.TelegraphURL != ""}
 	if settings.Template == "" {

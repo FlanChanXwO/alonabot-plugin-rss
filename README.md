@@ -31,7 +31,9 @@ Choose a feed in `/list` or `/set` to open its settings. ▶️ means active and
 
 Posts show a bold source, a linked title and an expandable HTML preview. The preview skips text already used as the title. Open the original or tap **Settings** on a single photo, GIF, video or text post. Settings opens in a separate message. Albums include the original link in the caption. Plain text keeps the full URLs.
 
-On Telegram, 11 photos split into 9 and 2. Subsequent albums reply to the first photo. For a single message linking to a large album, open `/set 1` and select **Enable public pages** for subscription 1. RSS creates a Telegraph account on first use and publishes a public page when the text exceeds the preview length or the post has more than 10 media items. New subscriptions default to off. Subscriptions marked **Pending confirmation** keep their previous delivery format.
+New subscriptions, including OPML imports, have public Telegraph pages enabled by default. When a post exceeds 400 characters or has more than 10 media items, RSS automatically creates or reuses an account and publishes a public page. Use `/set 1` to change this for subscription 1. Existing subscriptions keep their settings. With public pages off, Telegram splits 11 photos into 9 and 2, and the second album replies to the first photo.
+
+Turn off **Preview content** to send just the original link and skip media and Telegraph. Network requests inherit the Core proxy by default. Select **No proxy** for a direct connection or **Use a proxy** to enter a URL.
 
 For ambiguous proxy URLs, RSS checks the response headers and the beginning of the file. GIFs upload separately. If a video exceeds the download limit, fails to download or is ultimately rejected, RSS tries its poster once when available and notes this in the caption. If the platform rejects a photo for its size or dimensions, RSS tries the original as a file once.
 

@@ -1,7 +1,7 @@
 {
   "subscription": {
     "type": "object",
-    "description": "Subscriptions and access",
+    "description": "Subscriptions",
     "items": {
       "refresh_minutes": {
         "type": "int",
@@ -13,12 +13,6 @@
           "max": 1440,
           "step": 1
         }
-      },
-      "allowed_users": {
-        "type": "list",
-        "description": "Allowed users",
-        "hint": "Enter platform or SDK user IDs. Leave blank to use conversation permissions.",
-        "default": []
       }
     }
   },
@@ -26,16 +20,12 @@
     "type": "object",
     "description": "Messages",
     "items": {
-      "preview_characters": {
-        "type": "int",
-        "description": "Preview length (characters)",
-        "hint": "Set to 0 to hide the preview.",
-        "default": 400,
-        "slider": {
-          "min": 0,
-          "max": 10000,
-          "step": 100
-        }
+      "preview": {
+        "type": "bool",
+        "description": "Preview content",
+        "hint": "Turn off to send only the original link.",
+        "default": true,
+        "obvious_hint": true
       },
       "format": {
         "type": "string",
@@ -48,7 +38,10 @@
           "html",
           "markdown"
         ],
-        "default": "html"
+        "default": "html",
+        "condition": {
+          "preview": true
+        }
       },
       "template": {
         "type": "text",
@@ -56,7 +49,10 @@
         "hint": "Leave blank for the built-in layout. Go template example: {{.ContentTitle}} {{.RawLink}}",
         "default": "",
         "editor_mode": true,
-        "editor_language": "go-template"
+        "editor_language": "go-template",
+        "condition": {
+          "preview": true
+        }
       }
     }
   },
@@ -64,6 +60,30 @@
     "type": "object",
     "description": "Network and downloads",
     "items": {
+      "proxy_mode": {
+        "type": "string",
+        "description": "Proxy",
+        "labels": [
+          "Inherit from Core",
+          "No proxy",
+          "Use a proxy"
+        ],
+        "options": [
+          "core",
+          "none",
+          "custom"
+        ],
+        "default": "core"
+      },
+      "proxy_url": {
+        "type": "string",
+        "description": "Proxy URL",
+        "hint": "HTTP, HTTPS or SOCKS5 for feeds, media and Telegraph.",
+        "default": "",
+        "condition": {
+          "proxy_mode": "custom"
+        }
+      },
       "max_media_mb": {
         "type": "int",
         "description": "Download limit per file (MiB)",
@@ -74,12 +94,6 @@
           "max": 100,
           "step": 1
         }
-      },
-      "proxy_url": {
-        "type": "string",
-        "description": "Proxy URL",
-        "hint": "HTTP, HTTPS or SOCKS5 for feeds, media and Telegraph.",
-        "default": ""
       },
       "user_agent": {
         "type": "string",
@@ -92,46 +106,37 @@
     "type": "object",
     "description": "Telegraph reading pages",
     "items": {
-      "custom": {
+      "default_enabled": {
         "type": "bool",
-        "description": "Customize account and byline",
-        "hint": "Enable public pages per subscription with /set. By default, the plugin creates an account on first use.",
-        "default": false,
+        "description": "Enable public pages for new subscriptions",
+        "hint": "Posts over 400 characters or 10 media items get a public page. Use /set to change individual subscriptions.",
+        "default": true,
         "obvious_hint": true
       },
       "token": {
         "type": "string",
-        "description": "Existing account token",
-        "hint": "Leave blank to use the account managed by the plugin.",
-        "secret": true,
-        "condition": {
-          "custom": true
-        }
+        "description": "Account token (optional)",
+        "hint": "Leave blank to create and reuse an account automatically.",
+        "secret": true
       },
       "account": {
         "type": "string",
         "description": "Account short name",
         "hint": "Only used when creating an account. Defaults to AlonaBot RSS.",
         "default": "",
-        "condition": {
-          "custom": true
-        }
+        "invisible": true
       },
       "author_name": {
         "type": "string",
         "description": "Author name",
         "default": "AlonaBot RSS",
-        "condition": {
-          "custom": true
-        }
+        "invisible": true
       },
       "author_url": {
         "type": "string",
         "description": "Author link",
         "default": "",
-        "condition": {
-          "custom": true
-        }
+        "invisible": true
       }
     }
   }
