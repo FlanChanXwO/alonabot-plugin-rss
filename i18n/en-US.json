@@ -51,8 +51,7 @@
     "clear_tags": "Clear tags",
     "tag_waiting": "Finish or cancel the pending tag entry first.",
     "tag_command": "Tag entry cancelled. Please send the command again.",
-    "panel": "Delivery: {state}\nRefresh interval: {minutes} min\nTelegraph: {telegraph}\nTags: {tags}\nLast successful fetch: {fetch}\nLast error: {error}",
-    "telegraph_pending": "Pending confirmation. Select “Enable public pages” to publish. No token required in settings."
+    "panel": "Delivery: {state}\nRefresh interval: {minutes} min\nTelegraph: {telegraph}\nTags: {tags}\nLast successful fetch: {fetch}\nLast error: {error}"
   },
   "metadata": {
     "name": "RSS",
@@ -116,8 +115,8 @@
       "description": "Telegraph reading pages",
       "items": {
         "default_enabled": {
-          "description": "Enable public pages for new subscriptions",
-          "hint": "Posts over 400 characters or 10 media items get a public page. Use /set to change individual subscriptions."
+          "description": "Enable public pages by default",
+          "hint": "Applies to new subscriptions and once to pending subscriptions on upgrade. Posts with over 400 characters or more than 10 media items are published publicly."
         },
         "token": {
           "description": "Account token (optional)",

@@ -112,9 +112,7 @@ func settingsContent(c panelContext, row subscription.Listing, value Value) (vie
 		state, pause = "paused", "resume"
 	}
 	telegraph, toggle := "off", "enable_telegraph"
-	if row.TelegraphPending {
-		telegraph = "telegraph_pending"
-	} else if row.Telegraph {
+	if row.Telegraph {
 		telegraph, toggle = "on", "disable_telegraph"
 	}
 	last := row.Source.LastError
@@ -135,7 +133,7 @@ func settingsContent(c panelContext, row subscription.Listing, value Value) (vie
 	var v view
 	v.title(fmt.Sprintf("[%d] ", row.ID), row.Source, "\n"+c.T("panel", "state", c.T(state), "minutes", row.IntervalMinutes, "telegraph", c.T(telegraph), "tags", tags, "fetch", row.Source.FetchedAt.Format("2006-01-02 15:04:05 MST"), "error", last))
 	publication := value
-	publication.Publish = new(!row.PublishesTelegraph())
+	publication.Publish = new(!row.Telegraph)
 	v.keys = message.Buttons(
 		[]message.Button{PauseAction.Button(c.T(pause), value), TelegraphAction.Button(c.T(toggle), publication)},
 		[]message.Button{intervalAction.Button(c.T("interval"), value), TagAction.Button(c.T("set_tags"), value)},

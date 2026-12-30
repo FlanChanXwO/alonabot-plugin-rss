@@ -33,7 +33,7 @@ After an entry has been absent from a feed for seven days, a successful refresh 
 
 Posts show a bold source, a linked title and an expandable HTML preview. The preview skips text already used as the title. Open the original or tap **Settings** on a single photo, GIF, video or text post. Settings opens in a separate message. Albums include the original link in the caption. Plain text keeps the full URLs.
 
-New subscriptions, including OPML imports, have public Telegraph pages enabled by default. When a post exceeds 400 characters or has more than 10 media items, RSS automatically creates or reuses an account and publishes a public page. Use `/set 1` to change this for subscription 1. For an older subscription marked pending, confirm public publication in its settings first. With public pages off, Telegram splits 11 photos into 9 and 2, and the second album replies to the first photo.
+New subscriptions, including OPML imports, have public Telegraph pages enabled by default. When a post exceeds 400 characters or has more than 10 media items, RSS automatically creates or reuses an account and publishes a public page. Use `/set 1` to change this for subscription 1. On upgrade, pending subscriptions adopt the default once. Explicit choices are preserved. Disable the default before upgrading if pending feeds are private. With public pages off, Telegram splits 11 photos into 9 and 2, and the second album replies to the first photo.
 
 Turn off **Preview content** to send just the original link and skip media and Telegraph. Network requests inherit the Core proxy by default. Select **No proxy** for a direct connection or **Use a proxy** to enter a URL.
 

@@ -36,7 +36,7 @@ type Subscription struct {
 	Tags             string
 	Paused           bool
 	Telegraph        bool
-	TelegraphPending bool // 旧版已勾选但未配置发布账号，等待在订阅中确认。
+	TelegraphPending bool // 仅用于识别尚未迁移的旧订阅。
 	IntervalMinutes  int
 	Cursor           uint
 	NextDelivery     time.Time
@@ -44,9 +44,6 @@ type Subscription struct {
 	SkipThrough      uint // 暂停期间发现的条目上界，恢复后跳过该区间。
 	BatchThrough     uint // 本轮投递已经发现的条目上界，积压条目共享一次投递间隔。
 }
-
-// PublishesTelegraph 报告该订阅是否允许发布和展示公开阅读页。
-func (s Subscription) PublishesTelegraph() bool { return s.Telegraph && !s.TelegraphPending }
 
 // Entry 保存源内去重标识，仍需投递时保留完整内容。
 type Entry struct {
@@ -98,9 +95,14 @@ func Migrate(ctx context.Context, db *gorm.DB, settings Settings) error {
 		return err
 	}
 	return db.Transaction(func(tx *gorm.DB) error {
-		// 只有旧行的新列为 NULL。后续修改账号或重启都不改变已确认的选择。
+		// 直接从旧版升级时，NULL 行中只有已勾选且缺少账号的订阅曾需要确认。
 		missing := settings.TelegraphAccount == "" && settings.TelegraphToken == ""
-		if err := tx.Model(&Subscription{}).Where("telegraph_pending IS NULL").Update("telegraph_pending", gorm.Expr("telegraph AND ?", missing)).Error; err != nil {
+		if err := tx.Model(&Subscription{}).
+			Where("telegraph_pending IS NULL OR telegraph_pending = ?", true).
+			Updates(map[string]any{
+				"telegraph":         gorm.Expr("CASE WHEN COALESCE(telegraph_pending, telegraph AND ?) THEN ? ELSE telegraph END", missing, settings.DefaultTelegraph),
+				"telegraph_pending": false,
+			}).Error; err != nil {
 			return err
 		}
 		if err := removeUnusedSources(tx, tx.Model(&Source{})); err != nil {
