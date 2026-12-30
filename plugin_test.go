@@ -29,6 +29,15 @@ func TestRSSCommands(t *testing.T) {
 	var server *httptest.Server
 	gif, _ := base64.StdEncoding.DecodeString("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/photo" && r.URL.Query().Get("url") == "b.jpg" {
+			webp, err := base64.StdEncoding.DecodeString("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA")
+			if err != nil {
+				t.Error(err)
+			}
+			w.Header().Set("Content-Type", "image/webp")
+			_, _ = w.Write(webp)
+			return
+		}
 		if r.URL.Path == "/photo" {
 			w.Header().Set("Content-Type", "image/jpeg")
 			if err := jpeg.Encode(w, image.NewGray(image.Rect(0, 0, 1, 1)), nil); err != nil {
@@ -129,8 +138,11 @@ func TestRSSCommands(t *testing.T) {
 	}
 	clock.Advance(4 * time.Second)
 	album, err := h.WaitBackgroundSends(t.Context(), 1)
-	if err != nil || len(album) != 1 || len(album[0].Media) != 2 || album[0].Media[0].MIME != "image/jpeg" || album[0].Media[1].MIME != "image/jpeg" {
-		t.Fatalf("JPEG album: %+v, %v", album, err)
+	if err != nil || len(album) != 1 || len(album[0].Media) != 2 || album[0].Media[0].MIME != "image/jpeg" || album[0].Media[1].MIME != "image/webp" {
+		t.Fatalf("JPEG/WebP album: %+v, %v", album, err)
+	}
+	if _, ok := album[0].Chain[1].(message.ImageSegment); !ok {
+		t.Fatalf("expected WebP photo, got %T", album[0].Chain[1])
 	}
 	exported := h.Text(chat, user, "/export")
 	if len(exported.Sends) != 1 || len(exported.Sends[0].Media) != 1 || !strings.Contains(string(exported.Sends[0].Media[0].Data), server.URL) {

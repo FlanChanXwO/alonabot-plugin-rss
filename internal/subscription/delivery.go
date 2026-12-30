@@ -535,7 +535,7 @@ func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.
 						continue
 					}
 					_, photo := chain[index].(message.ImageSegment)
-					if len(step.Media) == 1 && photo && item.Type == mediaImage && result.Status == message.SendRejected && imageSizeError.MatchString(sendErr.Error()) {
+					if !step.AsFile && len(step.Media) == 1 && photo && item.Type == mediaImage && result.Status == message.SendRejected && imageSizeError.MatchString(sendErr.Error()) {
 						remaining = append(remaining, deliveryStep{Media: step.Media, Local: true, AsFile: true})
 						continue
 					}
