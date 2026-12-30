@@ -29,6 +29,8 @@ This release was built with AlonaBot SDK v0.8.0 and uses **component protocol 3.
 
 Choose a feed in `/list` or `/set` to open its settings. ▶️ means active and ⏸️ means paused. After selecting **Set tags**, send up to three space-separated tags within 60 seconds, or clear or cancel. Use `/unsub` to select and confirm, or `/unsub 1` to remove subscription 1 immediately. On platforms without buttons, `/list` shows every feed in one text list. Plain text includes the source URL.
 
+After an entry has been absent from a feed for seven days, a successful refresh removes its record once all subscribers have received or skipped it. If the entry returns after cleanup, RSS delivers it again. Removing the last subscription deletes the feed and its history.
+
 Posts show a bold source, a linked title and an expandable HTML preview. The preview skips text already used as the title. Open the original or tap **Settings** on a single photo, GIF, video or text post. Settings opens in a separate message. Albums include the original link in the caption. Plain text keeps the full URLs.
 
 New subscriptions, including OPML imports, have public Telegraph pages enabled by default. When a post exceeds 400 characters or has more than 10 media items, RSS automatically creates or reuses an account and publishes a public page. Use `/set 1` to change this for subscription 1. Existing subscriptions keep their settings. With public pages off, Telegram splits 11 photos into 9 and 2, and the second album replies to the first photo.

@@ -37,46 +37,28 @@ func Refresh(ctx context.Context, settings Settings, now time.Time) error {
 				interval = sub.IntervalMinutes
 			}
 		}
-		source.NextFetch = now.Add(time.Duration(interval) * time.Minute)
+		nextFetch := now.Add(time.Duration(interval) * time.Minute)
 		parsed, fetchErr := fetch(ctx, source.URL, settings)
 		if fetchErr != nil {
+			source.NextFetch = nextFetch
 			source.LastError = fetchErr.Error()
-			if err = db.Save(&source).Error; err != nil {
+			if err = db.Model(&source).Select("NextFetch", "LastError").Updates(&source).Error; err != nil {
 				return errors.Join(fetchErr, err)
 			}
 			slog.Warn(fmt.Sprintf("RSS source #%d fetch failed: %s. Next fetch at %s", source.ID, logReason(fetchErr), source.NextFetch.Format(time.RFC3339)), "source_id", source.ID, "error", logReason(fetchErr))
 			continue
 		}
-		source.Title = parsed.Title
-		source.FetchedAt = now
-		source.LastError = ""
 		err = db.Transaction(func(tx *gorm.DB) error {
-			if e := saveEntries(tx, source.ID, source.URL, parsed.Items); e != nil {
-				return e
+			// HTTP 请求期间可能已全部退订，旧响应只能写回原来的源。
+			result := tx.Find(&source, source.ID)
+			if result.Error != nil || result.RowsAffected == 0 {
+				return result.Error
 			}
-			if e := tx.Save(&source).Error; e != nil {
-				return e
-			}
-			latest, e := latestEntryID(tx, source.ID)
-			if e != nil {
-				return e
-			}
-			for _, snapshot := range subscriptions {
-				var sub Subscription
-				if e := tx.First(&sub, snapshot.ID).Error; e != nil {
-					if errors.Is(e, gorm.ErrRecordNotFound) {
-						continue
-					}
-					return e
-				}
-				if sub.Paused {
-					sub.SkipThrough = latest
-					if e := tx.Save(&sub).Error; e != nil {
-						return e
-					}
-				}
-			}
-			return nil
+			source.Title = parsed.Title
+			source.FetchedAt = now
+			source.NextFetch = nextFetch
+			source.LastError = ""
+			return saveEntries(tx, &source, parsed.Items)
 		})
 		if err != nil {
 			failures = append(failures, fmt.Errorf("refresh source %d: %w", source.ID, err))
