@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mmcdole/gofeed"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // Listing 连接订阅与源的展示内容。
@@ -50,70 +50,54 @@ func Subscribe(ctx context.Context, target Target, rawURL string, settings Setti
 	if err != nil {
 		return Listing{}, false, err
 	}
-	src := Source{URL: rawURL}
-	sourceLookup := db.Limit(1).Find(&src, Source{URL: rawURL})
-	err = sourceLookup.Error
-	if err == nil && sourceLookup.RowsAffected == 0 {
-		// 提前结束抓取，给回复留出时间，数据库操作仍用原上下文。
-		fetchCtx := ctx
-		if deadline, ok := ctx.Deadline(); ok {
-			var cancel context.CancelFunc
-			fetchCtx, cancel = context.WithDeadline(ctx, deadline.Add(-5*time.Second))
-			defer cancel()
-		}
-		parsed, e := fetch(fetchCtx, rawURL, settings)
-		if e != nil {
-			return Listing{}, false, e
-		}
-		src.Title = parsed.Title
-		err = db.Transaction(func(tx *gorm.DB) error {
-			if e := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&src).Error; e != nil {
-				return e
+	var row Listing
+	var duplicate bool
+	// 首次抓取在事务外完成。写入前重新查源，让并发订阅共享先提交的基线。
+	attach := func(parsed *gofeed.Feed) error {
+		return db.Transaction(func(tx *gorm.DB) error {
+			src := &row.Source
+			result := tx.Where(Source{URL: rawURL}).Limit(1).Find(src)
+			if result.Error != nil {
+				return result.Error
 			}
-			if e := tx.Take(&src, Source{URL: rawURL}).Error; e != nil {
-				return e
+			if result.RowsAffected == 0 {
+				if parsed == nil {
+					return nil
+				}
+				src.URL, src.Title, src.FetchedAt = rawURL, parsed.Title, time.Now()
+				src.NextFetch = src.FetchedAt.Add(time.Duration(settings.RefreshMinutes) * time.Minute)
+				if err := tx.Create(src).Error; err != nil {
+					return err
+				}
+				if err := saveEntries(tx, src, parsed.Items); err != nil {
+					return err
+				}
 			}
-			if e := saveEntries(tx, src.ID, src.URL, parsed.Items); e != nil {
-				return e
-			}
-			src.FetchedAt = time.Now()
-			src.NextFetch = src.FetchedAt.Add(time.Duration(settings.RefreshMinutes) * time.Minute)
-			return tx.Save(&src).Error
+			key := Subscription{Instance: target.Instance, Session: target.Session, SourceID: src.ID}
+			defaults := Subscription{Cursor: src.LatestEntryID, IntervalMinutes: settings.RefreshMinutes, Telegraph: settings.DefaultTelegraph}
+			result = tx.Where(key).Attrs(defaults).FirstOrCreate(&row.Subscription)
+			duplicate = result.RowsAffected == 0
+			return result.Error
 		})
 	}
+	if err = attach(nil); err != nil || row.Source.ID != 0 {
+		return row, duplicate, err
+	}
+	// 提前结束抓取，给回复留出时间，数据库操作仍用原上下文。
+	fetchCtx := ctx
+	if deadline, ok := ctx.Deadline(); ok {
+		var cancel context.CancelFunc
+		fetchCtx, cancel = context.WithDeadline(ctx, deadline.Add(-5*time.Second))
+		defer cancel()
+	}
+	parsed, err := fetch(fetchCtx, rawURL, settings)
 	if err != nil {
+		return Listing{}, false, err
+	}
+	if err = attach(parsed); err != nil {
 		return Listing{}, false, fmt.Errorf("prepare source: %w", err)
 	}
-	sub := Subscription{Instance: target.Instance, Session: target.Session, SourceID: src.ID}
-	subscriptionLookup := db.Limit(1).Find(&sub, sub)
-	err = subscriptionLookup.Error
-	if err == nil && subscriptionLookup.RowsAffected > 0 {
-		return Listing{Subscription: sub, Source: src}, true, nil
-	}
-	if err != nil {
-		return Listing{}, false, err
-	}
-	sub.IntervalMinutes = settings.RefreshMinutes
-	sub.Telegraph = settings.DefaultTelegraph
-	err = db.Transaction(func(tx *gorm.DB) error {
-		latest, e := latestEntryID(tx, src.ID)
-		if e != nil {
-			return e
-		}
-		sub.Cursor = latest
-		result := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&sub)
-		if result.Error != nil {
-			return result.Error
-		}
-		if result.RowsAffected == 0 {
-			return tx.Take(&sub, Subscription{Instance: target.Instance, Session: target.Session, SourceID: src.ID}).Error
-		}
-		return nil
-	})
-	if err != nil {
-		return Listing{}, false, err
-	}
-	return Listing{Subscription: sub, Source: src}, false, nil
+	return row, duplicate, nil
 }
 
 // Select 返回当前目标内匹配编号或 URL 的订阅。
@@ -130,7 +114,7 @@ func Select(ctx context.Context, target Target, selector string) (Listing, error
 	return Listing{}, fmt.Errorf("subscription %q not found in this target", selector)
 }
 
-// Remove 删除目标订阅及其投递进度。
+// Remove 删除目标订阅及其投递进度，最后一个订阅移除时一并清理源和历史。
 func Remove(ctx context.Context, target Target, selector string) error {
 	row, err := Select(ctx, target, selector)
 	if err != nil {
@@ -144,7 +128,10 @@ func Remove(ctx context.Context, target Target, selector string) error {
 		if e := tx.Delete(&Delivery{}, row.ID).Error; e != nil {
 			return e
 		}
-		return tx.Delete(&row.Subscription).Error
+		if e := tx.Delete(&row.Subscription).Error; e != nil {
+			return e
+		}
+		return removeUnusedSources(tx, tx.Model(&Source{}).Where("id = ?", row.SourceID))
 	})
 }
 
@@ -232,9 +219,7 @@ func SetInterval(ctx context.Context, target Target, id uint, minutes int) error
 	if err != nil {
 		return err
 	}
-	src := row.Source
-	src.NextFetch = time.Time{}
-	return db.Save(&src).Error
+	return db.Model(&row.Source).Update("next_fetch", time.Time{}).Error
 }
 
 // SetTelegraph 修改订阅的阅读页开关。

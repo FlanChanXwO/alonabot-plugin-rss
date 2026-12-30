@@ -15,9 +15,12 @@ import (
 	"time"
 
 	"github.com/AlonaBot/AlonaBot/plugintest"
+	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/adapter/format"
+	"github.com/AlonaBot/AlonaBot/sdk/gormdb"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/FlanChanXwO/alonabot-plugin-rss/internal/subscription"
 )
 
 // TestRSSCommands 通过公开 New、真实 Core、受管 SQLite 和测试 Adapter 验证订阅到 GIF 投递。
@@ -203,8 +206,10 @@ func TestTelegramAlbums(t *testing.T) {
 	}))
 	defer server.Close()
 	p := New()
+	ready := activatedContext(p)
 	clock := plugintest.NewClock(time.Now().Add(time.Hour))
 	h := plugintest.New(t).Adapter("telegram").Plugin(p).Config(p, `{"refresh_minutes":1}`).WithClock(clock).Start()
+	ctx := <-ready
 	user := plugintest.User{ID: "1"}
 	chat := plugintest.Private(user.ID)
 	h.Text(chat, user, "/sub "+server.URL).RequireReply(t, "Subscribed [1] Feed")
@@ -237,6 +242,13 @@ func TestTelegramAlbums(t *testing.T) {
 		}
 		chain := sends[0].Chain
 		if group == 0 {
+			// 首组已送达，后续两组仍依赖离榜条目和首图引用。
+			updated.Store(false)
+			for _, day := range []int{1, 8} {
+				if err := subscription.Refresh(ctx, subscription.Configure(p.Config()), clock.Now().Add(time.Duration(day)*24*time.Hour)); err != nil {
+					t.Fatal(err)
+				}
+			}
 			first = sends[0].Result.Ref()
 			if first == "" || len(chain) != size {
 				t.Fatalf("first album: %+v", sends[0])
@@ -280,5 +292,143 @@ func TestLinkOnly(t *testing.T) {
 	sends := h.TakeBackgroundSends()
 	if len(sends) != 1 || len(sends[0].Chain) != 1 || sends[0].Text() != "https://example.org/a?x=1&y=2" {
 		t.Fatalf("link-only delivery: %+v", sends)
+	}
+}
+
+// activatedContext 取得测试插件的受管数据库上下文，便于按指定时间刷新而无需推进发送调度。
+func activatedContext(p *sdk.Plugin) <-chan context.Context {
+	ready := make(chan context.Context, 1)
+	p.OnActivated(func(ctx context.Context) { ready <- ctx })
+	return ready
+}
+
+// TestHistoryRetention 验证离榜计时、抓取恢复、到期删除及回榜推送。
+func TestHistoryRetention(t *testing.T) {
+	var feed atomic.Value
+	const post = `<item><guid>post</guid><title>Ranked</title><link>https://example.org/post</link><description>Preview</description></item>`
+	feed.Store(post)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		items := feed.Load().(string)
+		if items == "error" {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = fmt.Fprintf(w, `<rss version="2.0"><channel><title>Feed</title>%s</channel></rss>`, items)
+	}))
+	defer server.Close()
+	p := New()
+	ready := activatedContext(p)
+	start := time.Now().UTC().Add(time.Hour)
+	h := plugintest.New(t).Plugin(p).WithClock(plugintest.NewClock(start)).Start()
+	ctx := <-ready
+	db, err := gormdb.Open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := plugintest.User{ID: "reader"}
+	chat := plugintest.Private(user.ID)
+	h.Text(chat, user, "/sub "+server.URL).RequireReply(t, "Subscribed [1] Feed")
+	refresh := func(hour int, items string, want int) subscription.Entry {
+		t.Helper()
+		feed.Store(items)
+		if err := subscription.Refresh(ctx, subscription.Configure(p.Config()), start.Add(time.Duration(hour)*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		var rows []subscription.Entry
+		if err := db.Find(&rows).Error; err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != want {
+			t.Fatalf("hour %d: entries = %+v, want %d", hour, rows, want)
+		}
+		if want == 0 {
+			return subscription.Entry{}
+		}
+		return rows[0]
+	}
+	initial := refresh(0, "", 1)
+	if initial.MissingSince == nil || !initial.MissingSince.Equal(start) || initial.Body != "" || initial.MediaJSON != "" {
+		t.Fatalf("baseline: %+v", initial)
+	}
+	refresh(167, "", 1)
+	if row := refresh(168, post, 1); row.ID != initial.ID || row.MissingSince != nil {
+		t.Fatalf("returned at expiry: %+v", row)
+	}
+	const outage = 169
+	refresh(outage, "", 1)
+	refresh(outage+168, "error", 1)
+	if row := refresh(outage+169, post, 1); row.ID != initial.ID || row.MissingSince != nil {
+		t.Fatalf("recovered: %+v", row)
+	}
+	const missing = 339
+	refresh(missing, "", 1)
+	refresh(missing+167, "", 1)
+	refresh(missing+168, "", 0)
+	var src subscription.Source
+	if err := db.First(&src).Error; err != nil || src.LatestEntryID != initial.ID {
+		t.Fatalf("after expiry: %+v, %v", src, err)
+	}
+	if row := refresh(missing+169, post, 1); row.ID <= initial.ID || row.Body != "Preview" {
+		t.Fatalf("new entry: %+v", row)
+	}
+	refresh(missing+170, post, 1)
+	h.Trigger(p, "rss.deliver")
+	if sends := h.TakeBackgroundSends(); len(sends) != 1 || !strings.Contains(sends[0].Text(), "Ranked") {
+		t.Fatalf("return delivery: %+v", sends)
+	}
+}
+
+// TestSharedHistory 验证暂停前积压和暂停期间新增内容按各订阅的进度清理。
+func TestSharedHistory(t *testing.T) {
+	var feed atomic.Value
+	feed.Store("")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprintf(w, `<rss version="2.0"><channel><title>Feed</title>%s</channel></rss>`, feed.Load())
+	}))
+	defer server.Close()
+	p := New()
+	ready := activatedContext(p)
+	now := time.Now().Add(time.Hour)
+	h := plugintest.New(t).Plugin(p).WithClock(plugintest.NewClock(now)).Start()
+	ctx := <-ready
+	db, err := gormdb.Open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := plugintest.User{ID: "a"}, plugintest.User{ID: "b"}
+	h.Text(plugintest.Private(a.ID), a, "/sub "+server.URL).RequireReply(t, "Subscribed [1] Feed")
+	h.Text(plugintest.Private(b.ID), b, "/sub "+server.URL).RequireReply(t, "Subscribed [2] Feed")
+	refresh := func(day int, items string) {
+		t.Helper()
+		feed.Store(items)
+		if err := subscription.Refresh(ctx, subscription.Configure(p.Config()), now.Add(time.Duration(day)*24*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refresh(0, `<item><guid>before</guid><title>Before</title><description>Keep</description></item>`)
+	h.Text(plugintest.Private(a.ID), a, "/pauseall").RequireReply(t, "Subscription settings updated.")
+	refresh(1, `<item><guid>during</guid><title>During</title><description>Shared</description></item>`)
+	refresh(2, "")
+	refresh(9, "")
+	var rows []subscription.Entry
+	if err := db.Order("id").Find(&rows).Error; err != nil || len(rows) != 2 || rows[1].Body != "Shared" {
+		t.Fatalf("active reader: %+v, %v", rows, err)
+	}
+	h.Text(plugintest.Private(b.ID), b, "/unsub 2").RequireReply(t, "Subscription removed.")
+	refresh(10, "")
+	if err := db.Find(&rows).Error; err != nil || len(rows) != 1 || rows[0].Body != "Keep" {
+		t.Fatalf("paused reader: %+v, %v", rows, err)
+	}
+	h.Text(plugintest.Private(a.ID), a, "/activeall").RequireReply(t, "Subscription settings updated.")
+	h.Trigger(p, "rss.deliver")
+	if sends := h.TakeBackgroundSends(); len(sends) != 1 || !strings.Contains(sends[0].Text(), "Before") {
+		t.Fatalf("backlog: %+v", sends)
+	}
+	h.Text(plugintest.Private(a.ID), a, "/unsub 1").RequireReply(t, "Subscription removed.")
+	for _, model := range []any{&subscription.Source{}, &subscription.Entry{}, &subscription.Delivery{}} {
+		var count int64
+		if err := db.Model(model).Count(&count).Error; err != nil || count != 0 {
+			t.Fatalf("%T after final removal: %d, %v", model, count, err)
+		}
 	}
 }

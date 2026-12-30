@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"github.com/AlonaBot/AlonaBot/sdk/gormdb"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 	"time"
 )
 
@@ -19,12 +18,13 @@ type Target struct {
 
 // Source 保存源地址和抓取状态。
 type Source struct {
-	ID        uint   `gorm:"primaryKey"`
-	URL       string `gorm:"uniqueIndex"`
-	Title     string
-	FetchedAt time.Time
-	NextFetch time.Time
-	LastError string
+	ID            uint   `gorm:"primaryKey"`
+	URL           string `gorm:"uniqueIndex"`
+	Title         string
+	FetchedAt     time.Time
+	NextFetch     time.Time
+	LastError     string
+	LatestEntryID uint // 已发现的条目上界，清理历史时保持递增。
 }
 
 // Subscription 保存目标独立设置与条目游标。
@@ -48,7 +48,7 @@ type Subscription struct {
 // PublishesTelegraph 报告该订阅是否允许发布和展示公开阅读页。
 func (s Subscription) PublishesTelegraph() bool { return s.Telegraph && !s.TelegraphPending }
 
-// Entry 保存可在重启后继续投递的完整条目。
+// Entry 保存源内去重标识，仍需投递时保留完整内容。
 type Entry struct {
 	ID                 uint   `gorm:"primaryKey"`
 	SourceID           uint   `gorm:"uniqueIndex:source_entry;index"`
@@ -56,11 +56,12 @@ type Entry struct {
 	Title              string
 	Link               string
 	Body               string
-	MediaJSON          string
+	MediaJSON          string // 无媒体时也保存 JSON，空字符串表示投递内容已释放。
 	TelegraphURL       string
 	TelegraphAttempted bool
 	TelegraphError     string
 	PublishedAt        time.Time
+	MissingSince       *time.Time // 首次成功抓取发现条目缺席的时间，回到源中时清空。
 }
 
 // Delivery 保存一个订阅当前条目的投递进度，未知结果停止自动重发。
@@ -96,14 +97,23 @@ func Migrate(ctx context.Context, db *gorm.DB, settings Settings) error {
 	if err := db.AutoMigrate(&Source{}, &Subscription{}, &Entry{}, &Delivery{}, &Destination{}); err != nil {
 		return err
 	}
-	// 只有旧行的新列为 NULL。后续修改账号或重启都不改变已确认的选择。
-	missing := settings.TelegraphAccount == "" && settings.TelegraphToken == ""
-	return db.Model(&Subscription{}).Where("telegraph_pending IS NULL").Update("telegraph_pending", gorm.Expr("telegraph AND ?", missing)).Error
+	return db.Transaction(func(tx *gorm.DB) error {
+		// 只有旧行的新列为 NULL。后续修改账号或重启都不改变已确认的选择。
+		missing := settings.TelegraphAccount == "" && settings.TelegraphToken == ""
+		if err := tx.Model(&Subscription{}).Where("telegraph_pending IS NULL").Update("telegraph_pending", gorm.Expr("telegraph AND ?", missing)).Error; err != nil {
+			return err
+		}
+		if err := removeUnusedSources(tx, tx.Model(&Source{})); err != nil {
+			return err
+		}
+		latest := tx.Model(&Entry{}).Select("COALESCE(MAX(id), 0)").Where("source_id = sources.id")
+		return tx.Model(&Source{}).Where("latest_entry_id IS NULL").Update("latest_entry_id", latest).Error
+	})
 }
 
-// latestEntryID 只读指定源的最大条目编号，空源返回零。
+// latestEntryID 读取源的持久化上界，已过期的末条也计入暂停和批次边界。
 func latestEntryID(db *gorm.DB, sourceID uint) (uint, error) {
-	var entry Entry
-	err := db.Select("ID").Order(clause.OrderByColumn{Column: clause.PrimaryColumn, Desc: true}).Limit(1).Find(&entry, Entry{SourceID: sourceID}).Error
-	return entry.ID, err
+	var source Source
+	err := db.Select("latest_entry_id").First(&source, sourceID).Error
+	return source.LatestEntryID, err
 }

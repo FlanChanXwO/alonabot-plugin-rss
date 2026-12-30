@@ -55,17 +55,18 @@ func fetch(ctx context.Context, raw string, settings Settings) (feed *gofeed.Fee
 	return parsed, nil
 }
 
-// saveEntries 按源条目的反向顺序保存去重记录，并解析相对链接和媒体地址。
-func saveEntries(tx *gorm.DB, sourceID uint, sourceURL string, items []*gofeed.Item) error {
+// saveEntries 在同一事务内保存抓取结果、推进暂停边界并清理已处理的历史。
+func saveEntries(tx *gorm.DB, source *Source, items []*gofeed.Item) error {
+	base, err := url.Parse(source.URL)
+	if err != nil {
+		return err
+	}
+	seen := make([]string, 0, len(items))
 	// 以源内顺序的反向插入建立递增游标，使常见的倒序 RSS 按时间顺序投递。
 	for index := len(items) - 1; index >= 0; index-- {
 		original := items[index]
 		copy := *original
 		item := &copy
-		base, err := url.Parse(sourceURL)
-		if err != nil {
-			return err
-		}
 		link, err := url.Parse(item.Link)
 		if err != nil {
 			return fmt.Errorf("parse entry link: %w", err)
@@ -90,7 +91,7 @@ func saveEntries(tx *gorm.DB, sourceID uint, sourceURL string, items []*gofeed.I
 		}
 		mediaItem := *item
 		if mediaItem.Link == "" {
-			mediaItem.Link = sourceURL
+			mediaItem.Link = source.URL
 		}
 		media, err := json.Marshal(ExtractMedia(&mediaItem))
 		if err != nil {
@@ -100,10 +101,21 @@ func saveEntries(tx *gorm.DB, sourceID uint, sourceURL string, items []*gofeed.I
 		if item.PublishedParsed != nil {
 			published = *item.PublishedParsed
 		}
-		entry := Entry{SourceID: sourceID, Identity: identity, Title: item.Title, Link: item.Link, Body: body, MediaJSON: string(media), PublishedAt: published}
-		if err = tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&entry).Error; err != nil {
-			return fmt.Errorf("save RSS entry: %w", err)
+		seen = append(seen, identity)
+		entry := Entry{SourceID: source.ID, Identity: identity, Title: item.Title, Link: item.Link, Body: body, MediaJSON: string(media), PublishedAt: published}
+		result := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&entry)
+		if result.Error != nil {
+			return fmt.Errorf("save RSS entry: %w", result.Error)
+		}
+		if result.RowsAffected > 0 {
+			source.LatestEntryID = entry.ID
 		}
 	}
-	return nil
+	if err := tx.Model(source).Select("Title", "FetchedAt", "NextFetch", "LastError", "LatestEntryID").Updates(source).Error; err != nil {
+		return err
+	}
+	if err := tx.Model(&Subscription{}).Where(Subscription{SourceID: source.ID, Paused: true}).Update("skip_through", source.LatestEntryID).Error; err != nil {
+		return err
+	}
+	return cleanHistory(tx, source.ID, seen, source.FetchedAt)
 }

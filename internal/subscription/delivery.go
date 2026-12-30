@@ -113,15 +113,19 @@ func encodeSteps(steps []deliveryStep) (string, error) {
 	return string(encoded), err
 }
 
+// deliverableEntries 用当前订阅状态筛选可投递条目，已释放内容的历史仅用于去重。
+func deliverableEntries(tx *gorm.DB, sub Subscription) *gorm.DB {
+	current := pendingSubscriptions(tx).Where("id = ? AND paused = ?", sub.ID, false)
+	return tx.Model(&Entry{}).Where("source_id = ? AND id > ? AND media_json <> ''", sub.SourceID, sub.Cursor).Where("EXISTS (?)", current)
+}
+
 // nextEntry 在同一快照中选取跳过暂停区间后的首个待发条目和本批上界。
 func nextEntry(db *gorm.DB, sub Subscription) (*Entry, uint, error) {
 	var next *Entry
 	through := sub.BatchThrough
 	err := db.Transaction(func(tx *gorm.DB) error {
 		var entry Entry
-		result := tx.Where(Entry{SourceID: sub.SourceID}).Where(clause.Gt{Column: clause.PrimaryColumn, Value: sub.Cursor}).
-			Where(clause.Or(clause.Lte{Column: clause.PrimaryColumn, Value: sub.PauseAfter}, clause.Gt{Column: clause.PrimaryColumn, Value: sub.SkipThrough})).
-			Order(clause.OrderByColumn{Column: clause.PrimaryColumn}).Limit(1).Find(&entry)
+		result := deliverableEntries(tx, sub).Order("id").Limit(1).Find(&entry)
 		if result.Error != nil || result.RowsAffected == 0 {
 			return result.Error
 		}
@@ -189,7 +193,7 @@ func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 			if next == nil {
 				if sub.SkipThrough > sub.Cursor {
 					sub.Cursor = sub.SkipThrough
-					if err = db.Model(&sub).Update("cursor", sub.Cursor).Error; err != nil {
+					if err = db.Model(&sub).Where("paused = ? AND skip_through = ?", false, sub.SkipThrough).Update("cursor", sub.Cursor).Error; err != nil {
 						return err
 					}
 				}
@@ -229,7 +233,15 @@ func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 			if err != nil {
 				return err
 			}
-			if err = db.Create(&delivery).Error; err != nil {
+			// 媒体探测期间可能已退订或暂停，写进度前在同一事务中复核。
+			var count int64
+			err = db.Transaction(func(tx *gorm.DB) error {
+				if e := deliverableEntries(tx, sub).Where("id = ?", next.ID).Count(&count).Error; e != nil || count == 0 {
+					return e
+				}
+				return tx.Create(&delivery).Error
+			})
+			if err != nil || count == 0 {
 				return err
 			}
 		} else if err != nil {
@@ -691,7 +703,7 @@ func prepareReadingPage(ctx context.Context, db *gorm.DB, s Settings, sub Subscr
 	} else {
 		entry.TelegraphURL = page
 	}
-	return db.Save(entry).Error
+	return db.Model(entry).Select("TelegraphAttempted", "TelegraphError", "TelegraphURL").Updates(entry).Error
 }
 
 // rejectedBeforeSend 判断错误是否明确表示平台发送前已拒绝该请求。
