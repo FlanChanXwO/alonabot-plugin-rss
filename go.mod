@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	github.com/AlonaBot/AlonaBot v0.8.0
+	github.com/libtnb/sqlite v1.2.2
 	github.com/mmcdole/gofeed v1.6.0
 	golang.org/x/net v0.64.0
 	gorm.io/gorm v1.31.2
@@ -16,7 +17,6 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/jinzhu/inflection v1.0.0 // indirect
 	github.com/jinzhu/now v1.1.5 // indirect
-	github.com/libtnb/sqlite v1.2.2 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mmcdole/goxpp/v2 v2.0.0 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect

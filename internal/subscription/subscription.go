@@ -226,6 +226,5 @@ func SetInterval(ctx context.Context, target Target, id uint, minutes int) error
 func SetTelegraph(ctx context.Context, target Target, id uint, enabled bool) error {
 	return Change(ctx, target, id, func(s *Subscription) {
 		s.Telegraph = enabled
-		s.TelegraphPending = false
 	})
 }

@@ -221,7 +221,7 @@ func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 					return err
 				}
 				catalog = deliveryCatalog(ctx, sub.Session)
-				if len(media) > maxAlbumMedia && sub.PublishesTelegraph() && next.TelegraphURL != "" {
+				if len(media) > maxAlbumMedia && sub.Telegraph && next.TelegraphURL != "" {
 					steps = []deliveryStep{{Text: true, ReadingPage: true}}
 				} else {
 					media = probeMedia(ctx, settings, next.ID, media)
@@ -377,7 +377,7 @@ func deliveryBody(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscrip
 			}
 			return body.Text, keys, nil
 		}
-		if !sub.PublishesTelegraph() || entry.TelegraphURL == "" || previewLimit == 0 {
+		if !sub.Telegraph || entry.TelegraphURL == "" || previewLimit == 0 {
 			return nil, nil, nil
 		}
 		previewLimit = 0
@@ -692,7 +692,7 @@ func DeliveryState(ctx context.Context, id uint) (Delivery, bool, error) {
 
 // prepareReadingPage 仅在首次确有阅读页需求时调用外部服务，失败状态随条目保存。
 func prepareReadingPage(ctx context.Context, db *gorm.DB, s Settings, sub Subscription, entry *Entry, mediaCount int) error {
-	if !sub.PublishesTelegraph() || entry.TelegraphAttempted || (len([]rune(plainHTML(entry.Body))) <= previewCharacters && mediaCount <= maxAlbumMedia) {
+	if !sub.Telegraph || entry.TelegraphAttempted || (len([]rune(plainHTML(entry.Body))) <= previewCharacters && mediaCount <= maxAlbumMedia) {
 		return nil
 	}
 	page, err := publish(ctx, s, *entry)

@@ -108,8 +108,8 @@
     "items": {
       "default_enabled": {
         "type": "bool",
-        "description": "Enable public pages for new subscriptions",
-        "hint": "Posts over 400 characters or 10 media items get a public page. Use /set to change individual subscriptions.",
+        "description": "Enable public pages by default",
+        "hint": "Applies to new subscriptions and once to pending subscriptions on upgrade. Posts with over 400 characters or more than 10 media items are published publicly.",
         "default": true,
         "obvious_hint": true
       },
