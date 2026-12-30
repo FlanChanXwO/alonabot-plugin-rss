@@ -36,6 +36,7 @@ type deliveryStep struct {
 	Local        bool
 	AsFile       bool `json:",omitempty"`
 	Text         bool
+	LinkOnly     bool   `json:",omitempty"`
 	ReadingPage  bool   `json:",omitempty"` // 多图改用阅读页，默认标题直达页面。
 	Continuation bool   `json:",omitempty"` // 同一段 Telegram 相册的续组。
 	AlbumRef     string `json:",omitempty"` // 首组回执，随续组步骤持久化。
@@ -200,20 +201,28 @@ func Deliver(ctx *sdk.TaskContext, settings Settings, now time.Time) error {
 					return err
 				}
 			}
-			var media []Media
-			if err = json.Unmarshal([]byte(next.MediaJSON), &media); err != nil {
-				return err
-			}
-			if err = prepareReadingPage(ctx, db, settings, sub, next, len(media)); err != nil {
-				return err
-			}
-			catalog = deliveryCatalog(ctx, sub.Session)
 			var steps []deliveryStep
-			if len(media) > maxAlbumMedia && sub.PublishesTelegraph() && next.TelegraphURL != "" {
-				steps = []deliveryStep{{Text: true, ReadingPage: true}}
+			if !settings.Preview {
+				if next.Link == "" {
+					slog.Warn("RSS skipped entry without an original link", "subscription_id", sub.ID, "entry_id", next.ID)
+					return finishDelivery(db, sub.ID, next.ID, now)
+				}
+				steps = []deliveryStep{{Text: true, LinkOnly: true}}
 			} else {
-				media = probeMedia(ctx, settings, next.ID, media)
-				steps = stepsFor(media, catalog != nil && catalog.AdapterID == string(telegram))
+				var media []Media
+				if err = json.Unmarshal([]byte(next.MediaJSON), &media); err != nil {
+					return err
+				}
+				if err = prepareReadingPage(ctx, db, settings, sub, next, len(media)); err != nil {
+					return err
+				}
+				catalog = deliveryCatalog(ctx, sub.Session)
+				if len(media) > maxAlbumMedia && sub.PublishesTelegraph() && next.TelegraphURL != "" {
+					steps = []deliveryStep{{Text: true, ReadingPage: true}}
+				} else {
+					media = probeMedia(ctx, settings, next.ID, media)
+					steps = stepsFor(media, catalog != nil && catalog.AdapterID == string(telegram))
+				}
 			}
 			delivery.EntryID = next.ID
 			delivery.StepsJSON, err = encodeSteps(steps)
@@ -310,8 +319,12 @@ func deliveryBody(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscrip
 	if level == noCaption {
 		return nil, nil, nil
 	}
+	if step.LinkOnly {
+		return message.Text(entry.Link), nil, nil
+	}
+	previewLimit := previewCharacters
 	for {
-		body, err := render(ctx, entry, source, sub, settings, step.ReadingPage)
+		body, err := render(ctx, entry, source, sub, settings, step.ReadingPage, previewLimit)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -352,10 +365,10 @@ func deliveryBody(ctx *sdk.TaskContext, entry Entry, source Source, sub Subscrip
 			}
 			return body.Text, keys, nil
 		}
-		if !sub.PublishesTelegraph() || entry.TelegraphURL == "" || settings.PreviewCharacters == 0 {
+		if !sub.PublishesTelegraph() || entry.TelegraphURL == "" || previewLimit == 0 {
 			return nil, nil, nil
 		}
-		settings.PreviewCharacters = 0
+		previewLimit = 0
 	}
 }
 
@@ -411,7 +424,9 @@ func deliverStep(ctx *sdk.TaskContext, db *gorm.DB, settings Settings, now time.
 		chain = append(chain, mediaSegment(item, source, mime, step.AsFile))
 	}
 	level, html := noCaption, false
-	if !delivery.CaptionSent {
+	if step.LinkOnly {
+		level = plainBody
+	} else if !delivery.CaptionSent {
 		level, html = deliveryFormat(catalog, step, chain)
 	}
 	body, keys, err := deliveryBody(ctx, entry, source, sub, settings, step, level, html)
@@ -665,7 +680,7 @@ func DeliveryState(ctx context.Context, id uint) (Delivery, bool, error) {
 
 // prepareReadingPage 仅在首次确有阅读页需求时调用外部服务，失败状态随条目保存。
 func prepareReadingPage(ctx context.Context, db *gorm.DB, s Settings, sub Subscription, entry *Entry, mediaCount int) error {
-	if !sub.PublishesTelegraph() || entry.TelegraphAttempted || (len([]rune(plainHTML(entry.Body))) <= s.PreviewCharacters && mediaCount <= maxAlbumMedia) {
+	if !sub.PublishesTelegraph() || entry.TelegraphAttempted || (len([]rune(plainHTML(entry.Body))) <= previewCharacters && mediaCount <= maxAlbumMedia) {
 		return nil
 	}
 	page, err := publish(ctx, s, *entry)

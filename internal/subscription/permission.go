@@ -3,12 +3,10 @@ package subscription
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strconv"
 
 	"github.com/AlonaBot/AlonaBot/sdk/action"
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
-	"github.com/AlonaBot/AlonaBot/sdk/config"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/AlonaBot/AlonaBot/sdk/permission"
 )
@@ -44,14 +42,10 @@ type Invocation interface {
 	User() string
 	IsPrivate() bool
 	Has(permission.Permission) bool
-	Config() config.Config
 }
 
 // ResolveTarget 校验当前会话或显式 Telegram 频道的管理权限。
 func ResolveTarget(c Invocation, channel string) (Target, error) {
-	if err := allowedUser(c); err != nil {
-		return Target{}, err
-	}
 	target := Target{Instance: c.Instance(), Session: c.Session()}
 	if channel == "" {
 		if !c.IsPrivate() && !c.Has(permission.ChatAdmin.Or(permission.Named(telegramChatAdmin), permission.Admin)) {
@@ -82,9 +76,6 @@ func ResolveTarget(c Invocation, channel string) (Target, error) {
 
 // AuthorizeTarget 检查按钮目标的实例、会话、话题和频道权限。
 func AuthorizeTarget(c Invocation, target Target) (Target, error) {
-	if err := allowedUser(c); err != nil {
-		return Target{}, err
-	}
 	if target.Instance != c.Instance() {
 		return Target{}, fmt.Errorf("target belongs to another instance")
 	}
@@ -110,17 +101,4 @@ func AuthorizeTarget(c Invocation, target Target) (Target, error) {
 		return Target{}, fmt.Errorf("channel administrator permission required")
 	}
 	return target, nil
-}
-
-// allowedUser 校验当前用户是否在配置的管理名单中，空名单沿用公开访问。
-func allowedUser(c Invocation) error {
-	_, user, err := message.ParseUID(c.User())
-	if err != nil {
-		return err
-	}
-	allowed := c.Config().Strings("subscription.allowed_users")
-	if len(allowed) > 0 && !slices.Contains(allowed, c.User()) && !slices.Contains(allowed, user) {
-		return fmt.Errorf("user is not allowed to manage RSS")
-	}
-	return nil
 }

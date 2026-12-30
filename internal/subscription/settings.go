@@ -16,20 +16,23 @@ import (
 
 // Settings 保存当前调用的配置快照。
 type Settings struct {
-	RefreshMinutes    int
-	MaxMediaMB        int
-	PreviewCharacters int
-	Template          string
-	Format            string
-	UserAgent         string
-	ProxyURL          string
-	TelegraphToken    string
-	TelegraphAccount  string
-	AuthorName        string
-	AuthorURL         string
+	RefreshMinutes   int
+	MaxMediaMB       int
+	Preview          bool
+	DefaultTelegraph bool
+	ProxyMode        string
+	Template         string
+	Format           string
+	UserAgent        string
+	ProxyURL         string
+	TelegraphToken   string
+	TelegraphAccount string
+	AuthorName       string
+	AuthorURL        string
 }
 
 const defaultTelegraphName = "AlonaBot RSS"
+const previewCharacters = 400
 
 // MigrateConfig 在 SDK 补默认值之前移动旧字段，已有分组中的显式值优先。
 func MigrateConfig(_ context.Context, raw json.RawMessage) (json.RawMessage, error) {
@@ -63,41 +66,52 @@ func MigrateConfig(_ context.Context, raw json.RawMessage) (json.RawMessage, err
 			}
 			delete(root, key)
 		}
-		if fields != nil {
-			if group == "telegraph" && fields["custom"] == nil {
-				author, hasAuthor := fields["author_name"]
-				fields["custom"] = hasAuthor && author != defaultTelegraphName
-				for _, name := range []string{"token", "account", "author_url"} {
-					if v := fields[name]; v != nil && v != "" {
-						fields["custom"] = true
-					}
+		if fields == nil {
+			continue
+		}
+		switch group {
+		case "subscription":
+			delete(fields, "allowed_users")
+		case "message":
+			if length, ok := fields["preview_characters"].(json.Number); ok && fields["preview"] == nil {
+				fields["preview"] = length.String() != "0"
+			}
+			delete(fields, "preview_characters")
+		case "network":
+			if proxy, _ := fields["proxy_url"].(string); proxy != "" && fields["proxy_mode"] == nil {
+				fields["proxy_mode"] = "custom"
+			}
+		case "telegraph":
+			// 旧版关闭自定义账号时，保存的令牌和署名并未生效。
+			if fields["custom"] == false {
+				for _, key := range []string{"token", "account", "author_name", "author_url"} {
+					delete(fields, key)
 				}
 			}
-			root[group] = fields
+			delete(fields, "custom")
 		}
+		root[group] = fields
 	}
 	return json.Marshal(root)
 }
 
 // Configure 读取框架准备后的配置。
 func Configure(v config.Config) Settings {
-	s := Settings{
-		RefreshMinutes:    int(v.Int("subscription.refresh_minutes")),
-		MaxMediaMB:        int(v.Int("network.max_media_mb")),
-		PreviewCharacters: int(v.Int("message.preview_characters")),
-		Template:          v.String("message.template"),
-		Format:            v.String("message.format"),
-		UserAgent:         v.String("network.user_agent"),
-		ProxyURL:          v.String("network.proxy_url"),
-		AuthorName:        defaultTelegraphName,
+	return Settings{
+		RefreshMinutes:   int(v.Int("subscription.refresh_minutes")),
+		MaxMediaMB:       int(v.Int("network.max_media_mb")),
+		Preview:          v.Bool("message.preview"),
+		DefaultTelegraph: v.Bool("telegraph.default_enabled"),
+		ProxyMode:        v.String("network.proxy_mode"),
+		Template:         v.String("message.template"),
+		Format:           v.String("message.format"),
+		UserAgent:        v.String("network.user_agent"),
+		ProxyURL:         v.String("network.proxy_url"),
+		TelegraphToken:   v.String("telegraph.token"),
+		TelegraphAccount: v.String("telegraph.account"),
+		AuthorName:       v.String("telegraph.author_name"),
+		AuthorURL:        v.String("telegraph.author_url"),
 	}
-	if v.Bool("telegraph.custom") {
-		s.TelegraphToken = v.String("telegraph.token")
-		s.TelegraphAccount = v.String("telegraph.account")
-		s.AuthorName = v.String("telegraph.author_name")
-		s.AuthorURL = v.String("telegraph.author_url")
-	}
-	return s
 }
 
 // Validate 检查抓取和渲染配置。
@@ -108,20 +122,14 @@ func (s Settings) Validate() error {
 	if s.MaxMediaMB < 1 || s.MaxMediaMB > 100 {
 		return fmt.Errorf("network.max_media_mb must be between 1 and 100")
 	}
-	if s.PreviewCharacters < 0 {
-		return fmt.Errorf("message.preview_characters must be nonnegative")
+	if _, err := s.proxy(); err != nil {
+		return err
+	}
+	if !s.Preview {
+		return nil
 	}
 	if s.Format != "html" && s.Format != "markdown" {
 		return fmt.Errorf("message.format must be html or markdown")
-	}
-	if s.ProxyURL != "" {
-		u, e := url.ParseRequestURI(s.ProxyURL)
-		if e != nil {
-			return fmt.Errorf("parse proxy URL: %w", e)
-		}
-		if u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "socks5" {
-			return fmt.Errorf("unsupported proxy scheme %q", u.Scheme)
-		}
 	}
 	_, err := parseTemplate(s)
 	return err
@@ -132,15 +140,31 @@ const (
 	downloadTimeout = 5 * time.Minute // 下载完整媒体；投递任务逐条执行，不能无限等待慢源。
 )
 
+// proxy 为订阅源、媒体和 Telegraph 选择同一代理策略。
+func (s Settings) proxy() (func(*http.Request) (*url.URL, error), error) {
+	switch s.ProxyMode {
+	case "core":
+		return http.ProxyFromEnvironment, nil
+	case "none":
+		return nil, nil
+	case "custom":
+		u, err := url.Parse(s.ProxyURL)
+		if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "socks5") || u.RawQuery != "" || u.Fragment != "" {
+			return nil, fmt.Errorf("network.proxy_url must be an HTTP, HTTPS or SOCKS5 proxy URL")
+		}
+		return http.ProxyURL(u), nil
+	default:
+		return nil, fmt.Errorf("invalid network.proxy_mode %q", s.ProxyMode)
+	}
+}
+
 // client 按当前代理配置和既有请求预算创建独立 HTTP 传输。
 func (s Settings) client() (*http.Client, error) {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	if s.ProxyURL != "" {
-		proxy, err := url.Parse(s.ProxyURL)
-		if err != nil {
-			return nil, err
-		}
-		transport.Proxy = http.ProxyURL(proxy)
+	proxy, err := s.proxy()
+	if err != nil {
+		return nil, err
 	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = proxy
 	return &http.Client{Transport: transport, Timeout: requestTimeout}, nil
 }

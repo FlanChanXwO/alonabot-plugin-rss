@@ -60,24 +60,20 @@
   },
   "config": {
     "subscription": {
-      "description": "Subscriptions and access",
+      "description": "Subscriptions",
       "items": {
         "refresh_minutes": {
           "description": "Default refresh interval (minutes)",
           "hint": "Applies to new subscriptions only."
-        },
-        "allowed_users": {
-          "description": "Allowed users",
-          "hint": "Enter platform or SDK user IDs. Leave blank to use conversation permissions."
         }
       }
     },
     "message": {
       "description": "Messages",
       "items": {
-        "preview_characters": {
-          "description": "Preview length (characters)",
-          "hint": "Set to 0 to hide the preview."
+        "preview": {
+          "description": "Preview content",
+          "hint": "Turn off to send only the original link."
         },
         "format": {
           "description": "Format",
@@ -95,13 +91,21 @@
     "network": {
       "description": "Network and downloads",
       "items": {
-        "max_media_mb": {
-          "description": "Download limit per file (MiB)",
-          "hint": "For Telegram’s hosted Bot API, keep the default of 48 MiB."
+        "proxy_mode": {
+          "description": "Proxy",
+          "labels": [
+            "Inherit from Core",
+            "No proxy",
+            "Use a proxy"
+          ]
         },
         "proxy_url": {
           "description": "Proxy URL",
           "hint": "HTTP, HTTPS or SOCKS5 for feeds, media and Telegraph."
+        },
+        "max_media_mb": {
+          "description": "Download limit per file (MiB)",
+          "hint": "For Telegram’s hosted Bot API, keep the default of 48 MiB."
         },
         "user_agent": {
           "description": "User-Agent"
@@ -111,13 +115,13 @@
     "telegraph": {
       "description": "Telegraph reading pages",
       "items": {
-        "custom": {
-          "description": "Customize account and byline",
-          "hint": "Enable public pages per subscription with /set. By default, the plugin creates an account on first use."
+        "default_enabled": {
+          "description": "Enable public pages for new subscriptions",
+          "hint": "Posts over 400 characters or 10 media items get a public page. Use /set to change individual subscriptions."
         },
         "token": {
-          "description": "Existing account token",
-          "hint": "Leave blank to use the account managed by the plugin."
+          "description": "Account token (optional)",
+          "hint": "Leave blank to create and reuse an account automatically."
         },
         "account": {
           "description": "Account short name",
