@@ -41,8 +41,8 @@
     "back_list": "Back to list",
     "pause": "Pause delivery",
     "resume": "Resume delivery",
-    "enable_telegraph": "Enable Telegraph",
-    "disable_telegraph": "Disable Telegraph",
+    "enable_telegraph": "Enable public pages",
+    "disable_telegraph": "Disable public pages",
     "on": "On",
     "off": "Off",
     "interval": "Refresh interval",
@@ -51,62 +51,85 @@
     "clear_tags": "Clear tags",
     "tag_waiting": "Finish or cancel the pending tag entry first.",
     "tag_command": "Tag entry cancelled. Please send the command again.",
-    "panel": "Delivery: {state}\nRefresh interval: {minutes} min\nTelegraph: {telegraph}\nTags: {tags}\nLast successful fetch: {fetch}\nLast error: {error}"
+    "panel": "Delivery: {state}\nRefresh interval: {minutes} min\nTelegraph: {telegraph}\nTags: {tags}\nLast successful fetch: {fetch}\nLast error: {error}",
+    "telegraph_pending": "Pending confirmation (not publishing)"
   },
   "metadata": {
     "name": "RSS",
     "description": "RSS subscriptions and media delivery"
   },
   "config": {
-    "refresh_minutes": {
-      "description": "Default refresh interval for new subscriptions in minutes",
-      "hint": "Existing subscriptions keep their own interval."
+    "subscription": {
+      "description": "Subscriptions and access",
+      "items": {
+        "refresh_minutes": {
+          "description": "Default refresh interval (minutes)",
+          "hint": "Applies to new subscriptions only."
+        },
+        "allowed_users": {
+          "description": "Allowed users",
+          "hint": "Enter platform or SDK user IDs. Leave blank to use conversation permissions."
+        }
+      }
     },
-    "max_media_mb": {
-      "description": "Maximum download size per media item in MiB",
-      "hint": "The hosted Telegram Bot API supports up to 50 MiB."
+    "message": {
+      "description": "Messages",
+      "items": {
+        "preview_characters": {
+          "description": "Preview length (characters)",
+          "hint": "Set to 0 to hide the preview."
+        },
+        "format": {
+          "description": "Format",
+          "labels": [
+            "HTML",
+            "Markdown"
+          ]
+        },
+        "template": {
+          "description": "Custom template",
+          "hint": "Leave blank for the built-in layout. Go template example: {{.ContentTitle}} {{.RawLink}}"
+        }
+      }
     },
-    "preview_characters": {
-      "description": "Article preview length in characters",
-      "hint": "Set to 0 to disable article previews."
+    "network": {
+      "description": "Network and downloads",
+      "items": {
+        "max_media_mb": {
+          "description": "Download limit per file (MiB)",
+          "hint": "For Telegram’s hosted Bot API, keep the default of 48 MiB."
+        },
+        "proxy_url": {
+          "description": "Proxy URL",
+          "hint": "HTTP, HTTPS or SOCKS5 for feeds, media and Telegraph."
+        },
+        "user_agent": {
+          "description": "User-Agent"
+        }
+      }
     },
-    "message_template": {
-      "description": "Optional Go template for message text",
-      "hint": "Leave empty to use the built-in layout."
-    },
-    "message_format": {
-      "description": "Message template format",
-      "labels": [
-        "HTML",
-        "Markdown"
-      ]
-    },
-    "user_agent": {
-      "description": "HTTP User-Agent for RSS and media requests",
-      "hint": "Sent when fetching feeds and media."
-    },
-    "proxy_url": {
-      "description": "Proxy URL for RSS, media and Telegraph requests",
-      "hint": "Supports http, https and socks5 URLs."
-    },
-    "allowed_users": {
-      "description": "Allowed platform or SDK user IDs",
-      "hint": "Empty allows users who already have target permissions."
-    },
-    "telegraph_token": {
-      "description": "Telegraph access token",
-      "hint": "Takes precedence over the account name."
-    },
-    "telegraph_account": {
-      "description": "Telegraph account name for automatic account creation",
-      "hint": "Empty disables automatic account creation."
-    },
-    "telegraph_author_name": {
-      "description": "Telegraph author name"
-    },
-    "telegraph_author_url": {
-      "description": "Telegraph author URL",
-      "hint": "Leave empty to omit the author link."
+    "telegraph": {
+      "description": "Telegraph reading pages",
+      "items": {
+        "custom": {
+          "description": "Customize account and byline",
+          "hint": "Enable public pages per subscription with /set. By default, the plugin creates an account on first use."
+        },
+        "token": {
+          "description": "Existing account token",
+          "hint": "Leave blank to use the account managed by the plugin."
+        },
+        "account": {
+          "description": "Account short name",
+          "hint": "Only used when creating an account. Defaults to AlonaBot RSS."
+        },
+        "author_name": {
+          "description": "Author name"
+        },
+        "author_url": {
+          "description": "Author link"
+        }
+      }
     }
   }
 }

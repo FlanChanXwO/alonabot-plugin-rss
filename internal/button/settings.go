@@ -23,6 +23,7 @@ type Value struct {
 	Page    int      `json:",omitempty"`
 	Mode    ListMode `json:",omitempty"`
 	Minutes int      `json:",omitempty"`
+	Publish *bool    `json:",omitempty"`
 }
 
 // SelectAction 打开某一订阅的设置。
@@ -111,7 +112,9 @@ func settingsContent(c panelContext, row subscription.Listing, value Value) (vie
 		state, pause = "paused", "resume"
 	}
 	telegraph, toggle := "off", "enable_telegraph"
-	if row.Telegraph {
+	if row.TelegraphPending {
+		telegraph = "telegraph_pending"
+	} else if row.Telegraph {
 		telegraph, toggle = "on", "disable_telegraph"
 	}
 	last := row.Source.LastError
@@ -131,8 +134,10 @@ func settingsContent(c panelContext, row subscription.Listing, value Value) (vie
 	}
 	var v view
 	v.title(fmt.Sprintf("[%d] ", row.ID), row.Source, "\n"+c.T("panel", "state", c.T(state), "minutes", row.IntervalMinutes, "telegraph", c.T(telegraph), "tags", tags, "fetch", row.Source.FetchedAt.Format("2006-01-02 15:04:05 MST"), "error", last))
+	publication := value
+	publication.Publish = new(!row.PublishesTelegraph())
 	v.keys = message.Buttons(
-		[]message.Button{PauseAction.Button(c.T(pause), value), TelegraphAction.Button(c.T(toggle), value)},
+		[]message.Button{PauseAction.Button(c.T(pause), value), TelegraphAction.Button(c.T(toggle), publication)},
 		[]message.Button{intervalAction.Button(c.T("interval"), value), TagAction.Button(c.T("set_tags"), value)},
 		[]message.Button{RemoveAction.Button(c.T("unsubscribe"), value), pageAction.Button(c.T("back_list"), value)})
 	return v, nil
