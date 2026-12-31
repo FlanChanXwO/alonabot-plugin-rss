@@ -15,11 +15,11 @@ cd alonabot-plugin-rss
 
 ## 直接运行或嵌入宿主
 
-在仓库根目录执行 `go run ./cmd/alonabot-plugin-rss`，输入 `/ping`，按 Ctrl-C 停止。终端模式默认使用 `data/` 目录。
+在仓库根目录执行 `alonabot build ./cmd/alonabot-plugin-rss --out bin`，再启动 `./bin/alonabot-plugin-rss`，输入 `/ping`，按 Ctrl-C 停止。终端模式默认使用 `data/` 目录。
 
 Go 宿主导入 `github.com/FlanChanXwO/alonabot-plugin-rss`，用 `embedded.New().Plugin(plugin.New()).Start(ctx)` 启动 Core。停止时取消 context，再调用返回的 Core 的 `Wait()`。
 
-`New()` 通过 `component.FromFS` 读取嵌入的清单、配置 Schema 和翻译。CLI 注入的工程资源优先。`alonabot pack` 生成自己的组件进程入口。聊天命令在[路由表](../../internal/handler/routes.go)通过 SDK 标签声明可选原文参数 `tail`，未填写时为空字符串，普通 Go 构建也遵循同一规则。
+配套 AlonaBot CLI 在构建时自动收集清单、配置 Schema、翻译和静态资源。直接使用 `go build` 时，Go 工具链不会注入工程资源。`/version` 从运行时清单读取版本。`alonabot pack` 生成自己的组件进程入口。聊天命令在[路由表](../../internal/handler/routes.go)通过 SDK 标签声明可选原文参数 `tail`，未填写时为空字符串，普通 Go 构建也遵循同一规则。
 
 ## 使用匹配的 CLI
 

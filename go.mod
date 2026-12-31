@@ -3,7 +3,7 @@ module github.com/FlanChanXwO/alonabot-plugin-rss
 go 1.27.5
 
 require (
-	github.com/AlonaBot/AlonaBot v0.8.0
+	github.com/AlonaBot/AlonaBot v0.8.1-0.20261231142052-09d9be39ae07
 	github.com/libtnb/sqlite v1.2.2
 	github.com/mmcdole/gofeed v1.6.0
 	golang.org/x/net v0.64.0
