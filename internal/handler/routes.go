@@ -17,7 +17,7 @@ type commandRoute struct {
 }
 
 // Register 按菜单和命令的声明顺序注册聊天路由。
-func Register(p *sdk.Plugin, version string) {
+func Register(p *sdk.Plugin) {
 	routes := []commandRoute{
 		{
 			value:  "start",
@@ -31,7 +31,7 @@ func Register(p *sdk.Plugin, version string) {
 		},
 		{
 			value:  "version",
-			handle: func(c *sdk.CommandContext, in commandInput) error { return Version(c, in, version) },
+			handle: func(c *sdk.CommandContext, in commandInput) error { return Version(c, in, p) },
 		},
 		{
 			value:  "ping",
